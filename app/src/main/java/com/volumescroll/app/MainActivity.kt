@@ -4,102 +4,318 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
     private lateinit var toggle: Switch
-    private lateinit var status: TextView
+    private lateinit var statusTitle: TextView
+    private lateinit var statusDetail: TextView
+    private lateinit var statusDot: View
+    private lateinit var themeButtons: List<TextView>
     private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
+    private val themeMode: String get() = prefs.getString("theme_mode", "system") ?: "system"
+
+    private var bg = 0xFF101318.toInt()
+    private var surface = 0xFF1B2028.toInt()
+    private var surfaceAlt = 0xFF242B35.toInt()
+    private var text = 0xFFF4F6FA.toInt()
+    private var muted = 0xFF9AA5B4.toInt()
+    private var accent = 0xFF75E0C1.toInt()
+    private var stroke = 0xFF303946.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        applySavedTheme()
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
+
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(32, 48, 32, 32)
+            setPadding(dp(22), dp(18), dp(22), dp(26))
+            setBackgroundColor(bg)
         }
-        val title = TextView(this).apply {
-            text = "Volume Scroll"
-            textSize = 28f
-            setTextColor(0xFF172033.toInt())
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(bg)
+            addView(page)
         }
-        status = TextView(this).apply {
-            textSize = 16f
-            setPadding(0, 24, 0, 24)
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
+        val brandMark = TextView(this).apply {
+            text = "↕"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(bg)
+            typeface = Typeface.DEFAULT_BOLD
+            background = rounded(accent, 15)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        }
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            addView(label("VOLUME", 11f, accent, true, 1.8f))
+            addView(label("SCROLL", 19f, text, true))
+        }
+        top.addView(brandMark)
+        top.addView(brandText)
+        page.addView(top)
+        page.addView(space(26))
+
+        page.addView(label("Прокрутка
+одной кнопкой.", 31f, text, true))
+        page.addView(space(9))
+        page.addView(label("Управляй лентой кнопками громкости — без касаний экрана.", 15f, muted))
+        page.addView(space(24))
+
+        val controlCard = card()
+        controlCard.addView(rowOf(
+            label("УПРАВЛЕНИЕ", 11f, muted, true, 1.2f),
+            label("● LIVE", 11f, accent, true)
+        ))
+        controlCard.addView(space(18))
+        val toggleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val toggleCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        toggleCopy.addView(label("Volume Scroll", 20f, text, true))
+        toggleCopy.addView(space(4))
+        toggleCopy.addView(label("Включить прокрутку", 13f, muted))
         toggle = Switch(this).apply {
-            text = "Включить прокрутку кнопками громкости"
-            textSize = 16f
+            text = ""
+            textSize = 15f
+            buttonTintList = ColorStateList.valueOf(accent)
+            thumbTintList = ColorStateList.valueOf(accent)
+            trackTintList = ColorStateList.valueOf(if (isChecked) accent else muted)
         }
+        toggleRow.addView(toggleCopy)
+        toggleRow.addView(toggle)
+        controlCard.addView(toggleRow)
+        controlCard.addView(space(16))
+        val statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(surfaceAlt, 12)
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+        }
+        statusDot = View(this).apply {
+            background = rounded(0xFFFFB45C.toInt(), 50)
+            layoutParams = LinearLayout.LayoutParams(dp(8), dp(8))
+        }
+        val statusCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        statusTitle = label("Проверяем службу…", 13f, text, true)
+        statusDetail = label("Состояние специальных возможностей", 11f, muted)
+        statusCopy.addView(statusTitle)
+        statusCopy.addView(space(3))
+        statusCopy.addView(statusDetail)
+        statusRow.addView(statusDot)
+        statusRow.addView(statusCopy)
+        controlCard.addView(statusRow)
+        page.addView(controlCard)
+        page.addView(space(18))
+
+        val setupCard = card()
+        setupCard.addView(label("ПОДКЛЮЧЕНИЕ", 11f, muted, true, 1.2f))
+        setupCard.addView(space(12))
+        setupCard.addView(label("Один раз разреши приложению управлять жестами.", 15f, text, true))
+        setupCard.addView(space(7))
+        setupCard.addView(label("Открой специальные возможности и активируй службу Volume Scroll.", 13f, muted))
+        setupCard.addView(space(15))
+        val settingsButton = TextView(this).apply {
+            text = "Открыть настройки  →"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(bg)
+            background = rounded(accent, 13)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        setupCard.addView(settingsButton)
+        page.addView(setupCard)
+        page.addView(space(22))
+
+        page.addView(label("КАК ЭТО РАБОТАЕТ", 11f, muted, true, 1.2f))
+        page.addView(space(10))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(actionCard("＋", "Громкость +", "Свайп вверх"), LinearLayout.LayoutParams(0, -2, 1f))
+        val spacer = View(this)
+        actions.addView(spacer, LinearLayout.LayoutParams(dp(10), 1))
+        actions.addView(actionCard("－", "Громкость −", "Свайп вниз"), LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(actions)
+        page.addView(space(24))
+
+        val themeCard = card()
+        themeCard.addView(label("ВНЕШНИЙ ВИД", 11f, muted, true, 1.2f))
+        themeCard.addView(space(12))
+        themeCard.addView(label("Тема приложения", 15f, text, true))
+        themeCard.addView(space(11))
+        val themeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(surfaceAlt, 13)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        themeButtons = listOf(
+            themeButton("Системная", "system"),
+            themeButton("Светлая", "light"),
+            themeButton("Тёмная", "dark")
+        )
+        themeButtons.forEach { themeRow.addView(it, LinearLayout.LayoutParams(0, dp(40), 1f)) }
+        themeCard.addView(themeRow)
+        page.addView(themeCard)
+        page.addView(space(20))
+        page.addView(label("Volume Scroll  •  версия 1.2", 11f, muted).apply { gravity = Gravity.CENTER })
+        setContentView(scroll)
+
         toggle.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("enabled", checked).apply()
             updateStatus()
         }
-
-        val settingsButton = TextView(this).apply {
-            text = "Открыть настройки специальных возможностей"
-            textSize = 16f
-            setTextColor(0xFF315EFB.toInt())
-            setPadding(0, 36, 0, 20)
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-        }
-        val help = TextView(this).apply {
-            text = "Сначала включи службу «Volume Scroll» в специальных возможностях. Затем вернись сюда и включи переключатель. Кнопка громкости + прокручивает вверх, − — вниз."
-            textSize = 15f
-            setTextColor(0xFF596579.toInt())
-        }
-        root.addView(title)
-        root.addView(status)
-        root.addView(toggle)
-        root.addView(settingsButton)
-        root.addView(help)
-        setContentView(root)
-    }
-
-    override fun onResume() {
-        super.onResume()
         updateStatus()
+        updateThemeButtons()
     }
 
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val expected = ComponentName(this, VolumeAccessibilityService::class.java)
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-
-        return enabled.split(':').any { entry ->
-            val component = ComponentName.unflattenFromString(entry)
-            component?.packageName == expected.packageName &&
-                component.className == expected.className
+    private fun applySavedTheme() {
+        val dark = when (themeMode) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        if (dark) {
+            setTheme(R.style.AppTheme)
+            bg = 0xFF101318.toInt(); surface = 0xFF1B2028.toInt(); surfaceAlt = 0xFF242B35.toInt()
+            text = 0xFFF4F6FA.toInt(); muted = 0xFF9AA5B4.toInt(); accent = 0xFF75E0C1.toInt(); stroke = 0xFF303946.toInt()
+        } else {
+            setTheme(R.style.AppTheme_Light)
+            bg = 0xFFF4F6F8.toInt(); surface = 0xFFFFFFFF.toInt(); surfaceAlt = 0xFFEEF1F4.toInt()
+            text = 0xFF17212B.toInt(); muted = 0xFF667382.toInt(); accent = 0xFF087F68.toInt(); stroke = 0xFFDCE2E8.toInt()
         }
     }
 
     private fun updateStatus() {
         val serviceEnabled = isAccessibilityServiceEnabled()
         val active = prefs.getBoolean("enabled", false)
-        status.text = if (serviceEnabled) {
-            "Служба специальных возможностей подключена"
-        } else {
-            "Сначала включи службу специальных возможностей ниже"
+        statusTitle.text = when {
+            !serviceEnabled -> "Служба не подключена"
+            active -> "Прокрутка активна"
+            else -> "Служба подключена"
         }
-
+        statusDetail.text = when {
+            !serviceEnabled -> "Нажми кнопку ниже, чтобы подключить"
+            active -> "Кнопки громкости управляют лентой"
+            else -> "Включи переключатель, чтобы начать"
+        }
+        statusDot.background = rounded(
+            when { !serviceEnabled -> 0xFFFFB45C.toInt(); active -> accent; else -> muted }, 50
+        )
         toggle.setOnCheckedChangeListener(null)
         toggle.isEnabled = serviceEnabled
         toggle.isChecked = serviceEnabled && active
+        toggle.thumbTintList = ColorStateList.valueOf(if (active) accent else muted)
+        toggle.trackTintList = ColorStateList.valueOf(if (active) accent else muted)
         toggle.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("enabled", checked).apply()
             updateStatus()
         }
-        if (!serviceEnabled && active) {
-            prefs.edit().putBoolean("enabled", false).apply()
+        if (!serviceEnabled && active) prefs.edit().putBoolean("enabled", false).apply()
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val expected = ComponentName(this, VolumeAccessibilityService::class.java)
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        return enabled.split(':').any {
+            val component = ComponentName.unflattenFromString(it)
+            component?.packageName == expected.packageName && component.className == expected.className
         }
     }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(17), dp(17), dp(17), dp(17))
+        background = rounded(surface, 19, stroke)
+    }
+
+    private fun actionCard(symbol: String, title: String, subtitle: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(14), dp(10), dp(14))
+        background = rounded(surface, 17, stroke)
+        addView(label(symbol, 25f, accent, true))
+        addView(space(8))
+        addView(label(title, 14f, text, true))
+        addView(space(3))
+        addView(label(subtitle, 12f, muted))
+    }
+
+    private fun themeButton(caption: String, mode: String): TextView = TextView(this).apply {
+        text = caption
+        textSize = 12f
+        gravity = Gravity.CENTER
+        setOnClickListener {
+            if (themeMode != mode) {
+                prefs.edit().putString("theme_mode", mode).apply()
+                recreate()
+            }
+        }
+    }
+
+    private fun updateThemeButtons() {
+        themeButtons.forEachIndexed { index, button ->
+            val mode = listOf("system", "light", "dark")[index]
+            val selected = themeMode == mode
+            button.setTextColor(if (selected) bg else muted)
+            button.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            button.background = if (selected) rounded(accent, 10) else rounded(surfaceAlt, 10)
+        }
+    }
+
+    private fun rowOf(left: View, right: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(right)
+    }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false, spacing: Float = 0f) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = spacing / 100f
+        }
+
+    private fun space(height: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(height))
+    }
+
+    private fun rounded(color: Int, radius: Int, border: Int? = null) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        if (border != null) setStroke(dp(1), border)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
