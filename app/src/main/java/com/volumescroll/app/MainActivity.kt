@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         headphoneRow.addView(headphoneToggle)
         headphoneCard.addView(headphoneRow)
         headphoneCard.addView(space(9))
-        headphoneCard.addView(label("Для OnePlus Buds Pro 4 оставь синхронизацию громкости Bluetooth включённой. Возможен короткий скачок громкости.", 11f, muted))
+        headphoneCard.addView(label("Для OnePlus Buds Pro 4 оставь синхронизацию громкости Bluetooth включённой. Приложение отслеживает изменение системной громкости и возвращает прежний уровень.", 11f, muted))
         page.addView(headphoneCard)
         page.addView(space(18))
 
@@ -212,7 +212,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.3", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.3.1", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
