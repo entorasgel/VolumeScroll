@@ -213,7 +213,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.4", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.4.4", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
