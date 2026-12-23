@@ -4,19 +4,12 @@ Android app for turning volume controls into vertical swipe gestures.
 
 ## Download
 
-The latest APK is published as a GitHub Actions artifact:
-
-1. Open [Actions](https://github.com/entorasgel/VolumeScroll/actions/workflows/build-apk.yml).
-2. Open the latest successful **Build Android APK** run.
-3. In **Artifacts**, download **VolumeScroll-v1.4.4**.
-4. Extract the ZIP archive; inside is `VolumeScroll-v1.4.4.apk`.
-
-> GitHub Actions artifacts expire after the retention period shown by GitHub. This is currently an Actions build artifact, not a permanent GitHub Release asset.
+Download the standalone APK from the [GitHub Releases page](https://github.com/entorasgel/VolumeScroll/releases/latest). Open the **VolumeScroll 1.4.4** release and download `VolumeScroll-v1.4.4.apk` under **Assets**. This is a direct APK file; no ZIP extraction is needed.
 
 ## Install
 
-1. Download and extract the artifact ZIP on the Android phone.
-2. Open `VolumeScroll-v1.4.4.apk`.
+1. Download `VolumeScroll-v1.4.4.apk` on the Android phone.
+2. Open the APK.
 3. If Android blocks the installation, allow **Install unknown apps** for the app used to open the APK (for example, Chrome or Files), then retry.
 4. Complete installation and open **VolumeScroll**.
 5. On the first launch, tap the button to open Accessibility settings.
