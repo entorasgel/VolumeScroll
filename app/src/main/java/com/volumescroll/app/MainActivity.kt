@@ -75,7 +75,7 @@ class MainActivity : Activity() {
         page.addView(top)
         page.addView(space(26))
 
-        page.addView(label("Прокрутка\\nодной кнопкой.", 31f, text, true))
+        page.addView(label("Прокрутка\nодной кнопкой.", 31f, text, true))
         page.addView(space(9))
         page.addView(label("Управляй лентой кнопками громкости — без касаний экрана.", 15f, muted))
         page.addView(space(24))
