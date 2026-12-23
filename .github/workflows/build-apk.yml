@@ -8,7 +8,7 @@ permissions:
   actions: write
 jobs:
   delete-old-release:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Delete v1.4.4 Release')
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Delete v1.4.4 release')
     runs-on: ubuntu-latest
     steps:
       - name: Delete obsolete v1.4.4 release and tag
@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release delete v1.4.4 --yes
   build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'Delete v1.4.4 Release')
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'Delete v1.4.4 release')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
