@@ -5,7 +5,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.graphics.Path
-import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
@@ -15,71 +14,59 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 class VolumeAccessibilityService : AccessibilityService() {
-
     private lateinit var audioManager: AudioManager
     private val handler = Handler(Looper.getMainLooper())
     private var lastMusicVolume = 0
     private var bluetoothWasConnected = false
     private var restoringVolume = false
 
-    // Poll the system media volume while Bluetooth audio is connected.
-    // This catches absolute-volume changes from earbud touch controls even
-    // when Android does not deliver them as accessibility key events.
+    private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
+
     private val volumePoll = object : Runnable {
         override fun run() {
             if (!::audioManager.isInitialized) return
+            try {
+                val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val headphonesEnabled = prefs.getBoolean("headphones_enabled", false)
+                val bluetoothConnected = headphonesEnabled && isBluetoothAudioConnected()
 
-            val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-            val prefs = getSharedPreferences("volume_scroll", Context.MODE_PRIVATE)
-            val headphonesEnabled = prefs.getBoolean("headphones_enabled", false)
-            val bluetoothConnected = headphonesEnabled && isBluetoothAudioConnected()
-
-            if (!bluetoothConnected) {
-                lastMusicVolume = current
-                bluetoothWasConnected = false
-            } else if (!bluetoothWasConnected) {
-                // Establish a baseline on connection; don't scroll on connect.
-                lastMusicVolume = current
-                bluetoothWasConnected = true
-            } else if (!restoringVolume && current != lastMusicVolume) {
-                val previous = lastMusicVolume
-                val increased = current > previous
-                lastMusicVolume = current
-
-                performScroll(increased)
-                restoringVolume = true
-                try {
-                    // Undo the volume adjustment after translating it to a swipe.
-                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
-                    lastMusicVolume = previous
-                } catch (e: Exception) {
-                    Log.e("VolumeScroll", "Could not restore media volume", e)
+                if (!bluetoothConnected) {
+                    lastMusicVolume = current
+                    bluetoothWasConnected = false
+                    prefs.edit().putString("headphone_state", if (headphonesEnabled) "Наушники не обнаружены" else "Режим выключен").apply()
+                } else if (!bluetoothWasConnected) {
+                    lastMusicVolume = current
+                    bluetoothWasConnected = true
+                    prefs.edit().putString("headphone_state", "Bluetooth подключён, слежение активно").apply()
+                } else if (!restoringVolume && current != lastMusicVolume) {
+                    val previous = lastMusicVolume
+                    val increased = current > previous
+                    lastMusicVolume = current
+                    prefs.edit().putString("last_input", "Громкость Bluetooth: " + if (increased) "вверх" else "вниз").apply()
+                    performScroll(increased, "Наушники")
+                    restoringVolume = true
+                    try {
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
+                        lastMusicVolume = previous
+                    } catch (e: Exception) {
+                        prefs.edit().putString("headphone_state", "Не удалось вернуть громкость: " + e.javaClass.simpleName).apply()
+                        Log.e("VolumeScroll", "Could not restore media volume", e)
+                    }
+                    handler.postDelayed({ restoringVolume = false }, 250)
                 }
-                handler.postDelayed({ restoringVolume = false }, 220)
+            } catch (e: Exception) {
+                Log.e("VolumeScroll", "Headphone monitor error", e)
+                prefs.edit().putString("headphone_state", "Ошибка: " + e.javaClass.simpleName).apply()
             }
-
-            handler.postDelayed(this, 90)
-        }
-    }
-
-    private val audioDeviceCallback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            lastMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-            bluetoothWasConnected = false
-        }
-
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            lastMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-            bluetoothWasConnected = false
+            handler.postDelayed(this, 120)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        lastMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        prefs.edit().putBoolean("service_connected", true).apply()
 
-        // Keep the v1.2 accessibility configuration and key-event behavior.
+        // Keep the original v1.2 accessibility configuration unchanged.
         serviceInfo = serviceInfo.apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
@@ -87,27 +74,27 @@ class VolumeAccessibilityService : AccessibilityService() {
             flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         }
 
-        audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler)
-        handler.removeCallbacks(volumePoll)
-        handler.post(volumePoll)
+        try {
+            audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            lastMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            handler.removeCallbacks(volumePoll)
+            handler.post(volumePoll)
+        } catch (e: Exception) {
+            Log.e("VolumeScroll", "Could not start headphone monitor", e)
+            prefs.edit().putString("headphone_state", "Ошибка запуска: " + e.javaClass.simpleName).apply()
+        }
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(volumePoll)
-        try {
-            if (::audioManager.isInitialized) {
-                audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
-            }
-        } catch (e: Exception) {
-            Log.w("VolumeScroll", "Could not unregister audio callback", e)
-        }
+        prefs.edit().putBoolean("service_connected", false).apply()
         super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
-    // Phone hardware keys deliberately retain the exact v1.2 preference path.
+    // Intentionally identical to the known-working v1.2 key interception path.
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val enabled = getSharedPreferences("volume_scroll", MODE_PRIVATE)
             .getBoolean("enabled", false)
@@ -119,7 +106,9 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
 
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            performScroll(event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+            val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+            prefs.edit().putString("last_input", "Кнопка телефона: " + if (up) "громкость +" else "громкость −").apply()
+            performScroll(up, "Телефон")
         }
         return true
     }
@@ -133,7 +122,7 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun performScroll(up: Boolean) {
+    private fun performScroll(up: Boolean, source: String) {
         try {
             val metrics = resources.displayMetrics
             val x = metrics.widthPixels * 0.5f
@@ -146,9 +135,19 @@ class VolumeAccessibilityService : AccessibilityService() {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 260))
                 .build()
-            dispatchGesture(gesture, null, null)
+            val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    prefs.edit().putString("last_gesture", "$source: свайп выполнен").apply()
+                }
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    prefs.edit().putString("last_gesture", "$source: Android отменил свайп").apply()
+                }
+            }, handler)
+            if (!accepted) prefs.edit().putString("last_gesture", "$source: Android отклонил свайп").apply()
+            else prefs.edit().putString("last_gesture", "$source: команда отправлена").apply()
         } catch (e: Exception) {
             Log.e("VolumeScroll", "Could not dispatch scroll gesture", e)
+            prefs.edit().putString("last_gesture", "$source: ошибка " + e.javaClass.simpleName).apply()
         }
     }
 }
