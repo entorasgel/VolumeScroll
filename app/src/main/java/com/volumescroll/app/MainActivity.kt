@@ -19,6 +19,7 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private lateinit var toggle: Switch
+    private lateinit var headphoneToggle: Switch
     private lateinit var statusTitle: TextView
     private lateinit var statusDetail: TextView
     private lateinit var statusDot: View
@@ -132,6 +133,33 @@ class MainActivity : Activity() {
         statusRow.addView(statusCopy)
         controlCard.addView(statusRow)
         page.addView(controlCard)
+        page.addView(space(14))
+
+        val headphoneCard = card()
+        headphoneCard.addView(label("УПРАВЛЕНИЕ С НАУШНИКОВ", 11f, muted, true, 1.2f))
+        headphoneCard.addView(space(13))
+        val headphoneRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val headphoneCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        headphoneCopy.addView(label("Bluetooth-наушники", 17f, text, true))
+        headphoneCopy.addView(space(4))
+        headphoneCopy.addView(label("Преобразовывать изменение громкости в свайп", 12f, muted))
+        headphoneToggle = Switch(this).apply {
+            text = ""
+            buttonTintList = ColorStateList.valueOf(accent)
+            thumbTintList = ColorStateList.valueOf(accent)
+        }
+        headphoneRow.addView(headphoneCopy)
+        headphoneRow.addView(headphoneToggle)
+        headphoneCard.addView(headphoneRow)
+        headphoneCard.addView(space(9))
+        headphoneCard.addView(label("Для OnePlus Buds Pro 4 оставь синхронизацию громкости Bluetooth включённой. Возможен короткий скачок громкости.", 11f, muted))
+        page.addView(headphoneCard)
         page.addView(space(18))
 
         val setupCard = card()
@@ -184,14 +212,18 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.2", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.3", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("enabled", checked).apply()
             updateStatus()
         }
+        headphoneToggle.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("headphones_enabled", checked).apply()
+        }
         updateStatus()
+        headphoneToggle.isChecked = prefs.getBoolean("headphones_enabled", false)
         updateThemeButtons()
     }
 
