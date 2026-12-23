@@ -26,7 +26,7 @@ Download the standalone APK from the [GitHub Releases page](https://github.com/e
 - Volume Down triggers a downward swipe.
 - Separate mutually exclusive modes for phone volume buttons and headphone stem volume gestures.
 - In headphone mode, the app detects a media-volume change, sends the corresponding swipe, then restores the previous phone media-volume level.
-- Diagnostics show service state, the latest detected input and the gesture result.
+- Diagnostics are displayed in a dedicated panel below the phone-key and headphone controls, showing service state, the latest detected input and the gesture result.
 - Light and dark appearance options.
 
 ## Troubleshooting
