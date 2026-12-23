@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var statusTitle: TextView
     private lateinit var statusDetail: TextView
     private lateinit var statusDot: View
+    private lateinit var diagnosticText: TextView
     private lateinit var themeButtons: List<TextView>
     private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
     private val themeMode: String get() = prefs.getString("theme_mode", "system") ?: "system"
@@ -132,6 +133,9 @@ class MainActivity : Activity() {
         statusRow.addView(statusDot)
         statusRow.addView(statusCopy)
         controlCard.addView(statusRow)
+        diagnosticText = label("Диагностика появится после проверки", 11f, muted)
+        controlCard.addView(space(10))
+        controlCard.addView(diagnosticText)
         page.addView(controlCard)
         page.addView(space(14))
 
@@ -244,6 +248,11 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::toggle.isInitialized) updateStatus()
+    }
+
     private fun updateStatus() {
         val serviceEnabled = isAccessibilityServiceEnabled()
         val active = prefs.getBoolean("enabled", false)
@@ -260,6 +269,16 @@ class MainActivity : Activity() {
         statusDot.background = rounded(
             when { !serviceEnabled -> 0xFFFFB45C.toInt(); active -> accent; else -> muted }, 50
         )
+        if (::diagnosticText.isInitialized) {
+            val running = prefs.getBoolean("service_connected", false)
+            val input = prefs.getString("last_input", "Нажатий ещё не было") ?: "Нажатий ещё не было"
+            val gesture = prefs.getString("last_gesture", "Свайп ещё не отправлялся") ?: "Свайп ещё не отправлялся"
+            val headphones = prefs.getString("headphone_state", "Проверка Bluetooth ещё не выполнялась") ?: "Проверка Bluetooth ещё не выполнялась"
+            diagnosticText.text = "Диагностика: служба " + (if (running) "запущена" else "не запущена") +
+                "\nПоследнее действие: $input" +
+                "\nРезультат жеста: $gesture" +
+                "\nНаушники: $headphones"
+        }
         toggle.setOnCheckedChangeListener(null)
         toggle.isEnabled = serviceEnabled
         toggle.isChecked = serviceEnabled && active
