@@ -59,12 +59,12 @@ class MainActivity : Activity() {
         }
         val brandMark = TextView(this).apply {
             text = "↕"
-            textSize = 25f
+            textSize = 21f
             gravity = Gravity.CENTER
             setTextColor(bg)
             typeface = Typeface.DEFAULT_BOLD
-            background = rounded(accent, 15)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            background = rounded(accent, 50)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
         }
         val brandText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -216,7 +216,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.3.3", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.4", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
