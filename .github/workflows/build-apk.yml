@@ -11,6 +11,8 @@ jobs:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Delete v1.4.4 release')
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Delete obsolete v1.4.4 release and tag
         env:
           GH_TOKEN: ${{ github.token }}
