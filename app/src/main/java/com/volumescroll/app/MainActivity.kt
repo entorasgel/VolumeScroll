@@ -130,9 +130,6 @@ class MainActivity : Activity() {
         statusRow.addView(statusDot)
         statusRow.addView(statusCopy)
         controlCard.addView(statusRow)
-        diagnosticText = label("Диагностика появится после проверки", 11f, muted)
-        controlCard.addView(space(10))
-        controlCard.addView(diagnosticText)
         page.addView(controlCard)
         page.addView(space(14))
 
@@ -161,6 +158,14 @@ class MainActivity : Activity() {
         headphoneCard.addView(space(9))
         headphoneCard.addView(label("Для OnePlus Buds Pro 4 оставь синхронизацию громкости Bluetooth включённой. Приложение отслеживает изменение системной громкости и возвращает прежний уровень.", 11f, muted))
         page.addView(headphoneCard)
+        page.addView(space(14))
+
+        val diagnosticCard = card()
+        diagnosticCard.addView(label("ДИАГНОСТИКА", 11f, muted, true, 1.2f))
+        diagnosticCard.addView(space(10))
+        diagnosticText = label("Диагностика появится после проверки", 11f, muted)
+        diagnosticCard.addView(diagnosticText)
+        page.addView(diagnosticCard)
         page.addView(space(18))
 
         val setupCard = card()
@@ -213,7 +218,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.4.4", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.4.5", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
