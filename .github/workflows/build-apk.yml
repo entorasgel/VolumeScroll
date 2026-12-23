@@ -30,18 +30,18 @@ jobs:
       - name: Build debug APK
         run: |
           gradle --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.4.apk
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.4.4.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: VolumeScroll-v1.4
-          path: app/build/outputs/apk/debug/VolumeScroll-v1.4.apk
+          path: app/build/outputs/apk/debug/VolumeScroll-v1.4.4.apk
           if-no-files-found: error
       - name: Remove superseded APK artifacts
         uses: actions/github-script@v7
         with:
           script: |
-            const oldNames = new Set(['VolumeScroll-v1.4', 'VolumeScroll-v1.4.1']);
+            const oldNames = new Set(['VolumeScroll-v1.4', 'VolumeScroll-v1.4.1', 'VolumeScroll-v1.4.4']);
             const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
               owner: context.repo.owner,
               repo: context.repo.repo,
