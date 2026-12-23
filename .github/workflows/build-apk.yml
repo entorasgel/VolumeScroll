@@ -18,7 +18,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - name: Set up Android SDK
@@ -38,7 +38,7 @@ jobs:
           path: app/build/outputs/apk/debug/VolumeScroll-v1.4.4.apk
           if-no-files-found: error
       - name: Publish APK to GitHub Releases
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.4.4 Release'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
