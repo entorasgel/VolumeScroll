@@ -32,8 +32,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                 if (!buds || phone) {
                     baseline = current
                     btConnected = false
-                    prefs.edit().putString("headphone_state",
-                        if (phone) "Активен режим кнопок телефона" else "Режим наушников выключен").apply()
+                    setHeadphoneState(if (phone) "Активен режим кнопок телефона" else "Режим наушников выключен")
                 } else {
                     val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
@@ -44,11 +43,11 @@ class VolumeAccessibilityService : AccessibilityService() {
                     if (device == null) {
                         baseline = current
                         btConnected = false
-                        prefs.edit().putString("headphone_state", "Bluetooth-наушники не обнаружены").apply()
+                        setHeadphoneState("Bluetooth-наушники не обнаружены")
                     } else if (!btConnected) {
                         baseline = current
                         btConnected = true
-                        prefs.edit().putString("headphone_state", "Наушники подключены: " + device.productName).apply()
+                        setHeadphoneState("Наушники подключены: " + device.productName)
                     } else if (!restoring && current != baseline) {
                         val previous = baseline
                         val up = current > previous
@@ -59,7 +58,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                         try {
                             audio.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
                         } catch (e: Exception) {
-                            prefs.edit().putString("headphone_state", "Не удалось вернуть громкость: " + e.javaClass.simpleName).apply()
+                            setHeadphoneState("Не удалось вернуть громкость: " + e.javaClass.simpleName)
                         }
                         handler.postDelayed({
                             restoring = false
@@ -69,7 +68,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                 }
             } catch (e: Exception) {
                 Log.e("VolumeScroll", "Bluetooth monitor error", e)
-                prefs.edit().putString("headphone_state", "Ошибка: " + e.javaClass.simpleName).apply()
+                setHeadphoneState("Ошибка: " + e.javaClass.simpleName)
             }
             handler.postDelayed(this, 40L)
         }
@@ -113,6 +112,12 @@ class VolumeAccessibilityService : AccessibilityService() {
             performScroll(up, "Телефон")
         }
         return true
+    }
+
+    private fun setHeadphoneState(value: String) {
+        if (prefs.getString("headphone_state", null) != value) {
+            prefs.edit().putString("headphone_state", value).apply()
+        }
     }
 
     private fun performScroll(up: Boolean, source: String) {
