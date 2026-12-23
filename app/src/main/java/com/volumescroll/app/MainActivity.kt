@@ -7,7 +7,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -36,20 +35,23 @@ class MainActivity : Activity() {
         toggle = Switch(this).apply {
             text = "Включить прокрутку кнопками громкости"
             textSize = 16f
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("enabled", checked).apply()
-                updateStatus()
-            }
         }
+        toggle.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("enabled", checked).apply()
+            updateStatus()
+        }
+
         val settingsButton = TextView(this).apply {
             text = "Открыть настройки специальных возможностей"
             textSize = 16f
             setTextColor(0xFF315EFB.toInt())
             setPadding(0, 36, 0, 20)
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
         }
         val help = TextView(this).apply {
-            text = "Разреши службе «Volume Scroll» доступ в специальных возможностях. Затем вернись сюда и включи переключатель. Кнопка громкости + прокручивает вверх, − — вниз."
+            text = "Сначала включи службу «Volume Scroll» в специальных возможностях. Затем вернись сюда и включи переключатель. Кнопка громкости + прокручивает вверх, − — вниз."
             textSize = 15f
             setTextColor(0xFF596579.toInt())
         }
@@ -66,18 +68,38 @@ class MainActivity : Activity() {
         updateStatus()
     }
 
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val expected = ComponentName(this, VolumeAccessibilityService::class.java)
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+
+        return enabled.split(':').any { entry ->
+            val component = ComponentName.unflattenFromString(entry)
+            component?.packageName == expected.packageName &&
+                component.className == expected.className
+        }
+    }
+
     private fun updateStatus() {
-        val component = ComponentName(this, VolumeAccessibilityService::class.java)
-        val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        val serviceEnabled = enabledServices.split(':').any { it.equals(component.flattenToString(), true) }
+        val serviceEnabled = isAccessibilityServiceEnabled()
         val active = prefs.getBoolean("enabled", false)
-        status.text = if (serviceEnabled) "Служба доступности подключена" else "Сначала включи службу доступности ниже"
-        toggle.isEnabled = serviceEnabled
+        status.text = if (serviceEnabled) {
+            "Служба специальных возможностей подключена"
+        } else {
+            "Сначала включи службу специальных возможностей ниже"
+        }
+
         toggle.setOnCheckedChangeListener(null)
-        toggle.isChecked = active
+        toggle.isEnabled = serviceEnabled
+        toggle.isChecked = serviceEnabled && active
         toggle.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("enabled", checked).apply()
             updateStatus()
+        }
+        if (!serviceEnabled && active) {
+            prefs.edit().putBoolean("enabled", false).apply()
         }
     }
 }
