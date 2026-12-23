@@ -216,7 +216,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.3.2", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.3.3", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
@@ -226,6 +226,9 @@ class MainActivity : Activity() {
         headphoneToggle.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("headphones_enabled", checked).putBoolean("enabled", false).apply()
             updateStatus()
+        }
+        if (prefs.getBoolean("enabled", false) && prefs.getBoolean("headphones_enabled", false)) {
+            prefs.edit().putBoolean("headphones_enabled", false).apply()
         }
         updateStatus()
         updateThemeButtons()
