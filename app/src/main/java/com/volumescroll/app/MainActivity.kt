@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         val controlCard = card()
         controlCard.addView(rowOf(
             label("УПРАВЛЕНИЕ", 11f, muted, true, 1.2f),
-            label("● LIVE", 11f, accent, true)
+            label("ВЫБОР РЕЖИМА", 11f, muted, true)
         ))
         controlCard.addView(space(18))
         val toggleRow = LinearLayout(this).apply {
@@ -220,14 +220,14 @@ class MainActivity : Activity() {
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("enabled", checked).apply()
+            prefs.edit().putBoolean("enabled", checked).putBoolean("headphones_enabled", false).apply()
             updateStatus()
         }
         headphoneToggle.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("headphones_enabled", checked).apply()
+            prefs.edit().putBoolean("headphones_enabled", checked).putBoolean("enabled", false).apply()
+            updateStatus()
         }
         updateStatus()
-        headphoneToggle.isChecked = prefs.getBoolean("headphones_enabled", false)
         updateThemeButtons()
     }
 
@@ -256,18 +256,21 @@ class MainActivity : Activity() {
     private fun updateStatus() {
         val serviceEnabled = isAccessibilityServiceEnabled()
         val active = prefs.getBoolean("enabled", false)
+        val headphonesActive = prefs.getBoolean("headphones_enabled", false)
         statusTitle.text = when {
             !serviceEnabled -> "Служба не подключена"
-            active -> "Прокрутка активна"
+            active -> "Режим кнопок телефона активен"
+            headphonesActive -> "Режим наушников активен"
             else -> "Служба подключена"
         }
         statusDetail.text = when {
             !serviceEnabled -> "Нажми кнопку ниже, чтобы подключить"
-            active -> "Кнопки громкости управляют лентой"
-            else -> "Включи переключатель, чтобы начать"
+            active -> "Прокрутка с кнопок громкости"
+            headphonesActive -> "Прокрутка с сенсорной панели наушников"
+            else -> "Выбери один из режимов управления"
         }
         statusDot.background = rounded(
-            when { !serviceEnabled -> 0xFFFFB45C.toInt(); active -> accent; else -> muted }, 50
+            when { !serviceEnabled -> 0xFFFFB45C.toInt(); active || headphonesActive -> accent; else -> muted }, 50
         )
         if (::diagnosticText.isInitialized) {
             val running = prefs.getBoolean("service_connected", false)
@@ -275,6 +278,8 @@ class MainActivity : Activity() {
             val gesture = prefs.getString("last_gesture", "Свайп ещё не отправлялся") ?: "Свайп ещё не отправлялся"
             val headphones = prefs.getString("headphone_state", "Проверка Bluetooth ещё не выполнялась") ?: "Проверка Bluetooth ещё не выполнялась"
             diagnosticText.text = "Диагностика: служба " + (if (running) "запущена" else "не запущена") +
+                "\nРежим кнопок: " + (if (active) "включён" else "выключен") +
+                "\nРежим наушников: " + (if (headphonesActive) "включён" else "выключен") +
                 "\nПоследнее действие: $input" +
                 "\nРезультат жеста: $gesture" +
                 "\nНаушники: $headphones"
@@ -285,10 +290,22 @@ class MainActivity : Activity() {
         toggle.thumbTintList = ColorStateList.valueOf(if (active) accent else muted)
         toggle.trackTintList = ColorStateList.valueOf(if (active) accent else muted)
         toggle.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("enabled", checked).apply()
+            prefs.edit().putBoolean("enabled", checked).putBoolean("headphones_enabled", false).apply()
             updateStatus()
         }
+        if (::headphoneToggle.isInitialized) {
+            headphoneToggle.setOnCheckedChangeListener(null)
+            headphoneToggle.isEnabled = serviceEnabled
+            headphoneToggle.isChecked = serviceEnabled && headphonesActive
+            headphoneToggle.thumbTintList = ColorStateList.valueOf(if (headphonesActive) accent else muted)
+            headphoneToggle.trackTintList = ColorStateList.valueOf(if (headphonesActive) accent else muted)
+            headphoneToggle.setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("headphones_enabled", checked).putBoolean("enabled", false).apply()
+                updateStatus()
+            }
+        }
         if (!serviceEnabled && active) prefs.edit().putBoolean("enabled", false).apply()
+        if (!serviceEnabled && headphonesActive) prefs.edit().putBoolean("headphones_enabled", false).apply()
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
