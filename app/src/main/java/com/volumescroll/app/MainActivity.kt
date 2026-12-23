@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -57,13 +58,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val brandMark = TextView(this).apply {
-            text = "↕"
-            textSize = 21f
-            gravity = Gravity.CENTER
-            setTextColor(bg)
-            typeface = Typeface.DEFAULT_BOLD
-            background = rounded(accent, 50)
+        val brandMark = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher_foreground)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
         }
         val brandText = LinearLayout(this).apply {
@@ -216,7 +213,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.4", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.4.1", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
