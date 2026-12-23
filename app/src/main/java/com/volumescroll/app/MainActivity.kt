@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         headphoneRow.addView(headphoneToggle)
         headphoneCard.addView(headphoneRow)
         headphoneCard.addView(space(9))
-        headphoneCard.addView(label("Для OnePlus Buds Pro 4 оставь синхронизацию громкости Bluetooth включённой. Приложение отслеживает изменение системной громкости и возвращает прежний уровень.", 11f, muted))
+        headphoneCard.addView(label("Для Bluetooth-наушников важно, чтобы изменение громкости передавалось на телефон. Приложение преобразует его в свайп и возвращает прежний уровень громкости.", 11f, muted))
         page.addView(headphoneCard)
         page.addView(space(14))
 
