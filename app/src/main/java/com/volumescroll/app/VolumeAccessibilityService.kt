@@ -105,13 +105,11 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
 
         val prefs = getSharedPreferences("volume_scroll", Context.MODE_PRIVATE)
-        val device = InputDevice.getDevice(event.deviceId)
-        val fromExternalDevice = device?.isExternal == true
-        val enabled = if (fromExternalDevice) {
-            prefs.getBoolean("headphones_enabled", false)
-        } else {
-            prefs.getBoolean("enabled", false)
-        }
+        // Keep the original v1.2 behavior for hardware volume keys.
+        // Bluetooth headphone stem volume changes are handled separately by
+        // the media-volume observer above; classifying key devices as external
+        // here can misidentify Xiaomi's own volume buttons.
+        val enabled = prefs.getBoolean("enabled", false)
         if (!enabled) return false
 
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
