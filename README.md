@@ -17,7 +17,7 @@ Download the standalone APK from the [GitHub Releases page](https://github.com/e
 7. Return to VolumeScroll. The app should show that the accessibility service is connected.
 8. Select one operating mode:
    - **Phone buttons** — volume buttons on the phone trigger vertical swipes.
-   - **Headphones** — changing volume with the earbud stem controls triggers vertical swipes. This requires the headphone gesture to change Android's media volume; behavior can depend on the phone, earbuds and Bluetooth volume-sync setting.
+   - **Headphones** — changing volume with headphone controls triggers vertical swipes. This requires the headphone gesture to change Android's media volume; behavior can depend on the phone, earbuds and Bluetooth volume-sync setting.
 9. Keep only one mode enabled. Enabling one mode automatically disables the other.
 
 ## Features
