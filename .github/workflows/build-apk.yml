@@ -1,4 +1,5 @@
 name: Build Android APK
+# Release trigger: Publish 1.4.7 Release
 on:
   push:
     branches: [ main ]
