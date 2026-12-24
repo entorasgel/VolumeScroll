@@ -30,13 +30,13 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
     private val themeMode: String get() = prefs.getString("theme_mode", "system") ?: "system"
 
-    private var bg = 0xFF101318.toInt()
-    private var surface = 0xFF1B2028.toInt()
-    private var surfaceAlt = 0xFF242B35.toInt()
+    private var bg = 0xFF000000.toInt()
+    private var surface = 0xFF0B0B0B.toInt()
+    private var surfaceAlt = 0xFF151515.toInt()
     private var text = 0xFFF4F6FA.toInt()
-    private var muted = 0xFF9AA5B4.toInt()
-    private var accent = 0xFF75E0C1.toInt()
-    private var stroke = 0xFF303946.toInt()
+    private var muted = 0xFFA8B3C2.toInt()
+    private var accent = 0xFF8BFFDB.toInt()
+    private var stroke = 0xFF292929.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applySavedTheme()
@@ -364,8 +364,8 @@ class MainActivity : Activity() {
         }
         if (dark) {
             setTheme(R.style.AppTheme)
-            bg = 0xFF101318.toInt(); surface = 0xFF1B2028.toInt(); surfaceAlt = 0xFF242B35.toInt()
-            text = 0xFFF4F6FA.toInt(); muted = 0xFF9AA5B4.toInt(); accent = 0xFF75E0C1.toInt(); stroke = 0xFF303946.toInt()
+            bg = 0xFF000000.toInt(); surface = 0xFF0B0B0B.toInt(); surfaceAlt = 0xFF151515.toInt()
+            text = 0xFFF7F9FC.toInt(); muted = 0xFFA8B3C2.toInt(); accent = 0xFF8BFFDB.toInt(); stroke = 0xFF292929.toInt()
         } else {
             setTheme(R.style.AppTheme_Light)
             bg = 0xFFF4F6F8.toInt(); surface = 0xFFFFFFFF.toInt(); surfaceAlt = 0xFFEEF1F4.toInt()
