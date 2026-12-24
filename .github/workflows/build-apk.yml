@@ -1,96 +1,77 @@
 name: Build Android APK
-# Release trigger: Publish 1.7.2 Release
-# Fixes app-rules Activity registration and package visibility.
+
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
 permissions:
   contents: write
-  actions: write
+
 jobs:
-  delete-old-release:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Delete v1.4.4 release')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Delete obsolete v1.4.4 release and tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release delete v1.4.4 --yes
   build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'Delete v1.4.4 release')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
+
       - name: Install Android platform
         run: yes | sdkmanager --licenses && sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
+
+      - name: Decode release keystore
+        env:
+          VS_KEYSTORE_BASE64: ${{ secrets.VS_KEYSTORE_BASE64 }}
         run: |
-          gradle --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.7.2.apk
+          test -n "$VS_KEYSTORE_BASE64"
+          mkdir -p app
+          echo "$VS_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+          test -s app/release-key.jks
+
+      - name: Build signed release APK
+        env:
+          VS_KEY_ALIAS: ${{ secrets.VS_KEY_ALIAS }}
+          VS_KEY_PASSWORD: ${{ secrets.VS_KEY_PASSWORD }}
+          VS_KEYSTORE_PASSWORD: ${{ secrets.VS_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$VS_KEY_ALIAS"
+          test -n "$VS_KEY_PASSWORD"
+          test -n "$VS_KEYSTORE_PASSWORD"
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/VolumeScroll-v1.7.3.apk
+
+      - name: Verify APK signature
+        run: |
+          apksigner verify --verbose app/build/outputs/apk/release/VolumeScroll-v1.7.3.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VolumeScroll-v1.7.2
-          path: app/build/outputs/apk/debug/VolumeScroll-v1.7.2.apk
+          name: VolumeScroll-v1.7.3
+          path: app/build/outputs/apk/release/VolumeScroll-v1.7.3.apk
           if-no-files-found: error
+
       - name: Publish APK to GitHub Releases
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.7.2 Release'))
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.7.3 Release'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.7.2 >/dev/null 2>&1; then
-            gh release upload v1.7.2 app/build/outputs/apk/debug/VolumeScroll-v1.7.2.apk --clobber
-            gh release edit v1.7.2 --title "VolumeScroll 1.7.2" --notes "Fixes app-rules screen launch by registering ExcludedAppsActivity and declaring launcher-app package visibility on Android 11+. Includes app rules (exclusions, whitelist, all apps), bulk selection, search, and active-window tracking."
-            echo "Updated VolumeScroll 1.7.2 APK asset and release notes on GitHub Releases."
+          if gh release view v1.7.3 >/dev/null 2>&1; then
+            gh release upload v1.7.3 app/build/outputs/apk/release/VolumeScroll-v1.7.3.apk --clobber
+            gh release edit v1.7.3 --title "VolumeScroll 1.7.3" --notes "Version 1.7.3. Release-signed APK; version label is read from the build configuration."
           else
-            gh release create v1.7.2 app/build/outputs/apk/debug/VolumeScroll-v1.7.2.apk \
-              --title "VolumeScroll 1.7.2" \
-              --notes "Fixes app-rules screen launch by registering ExcludedAppsActivity and declaring launcher-app package visibility on Android 11+. Includes app rules (exclusions, whitelist, all apps), bulk selection, search, and active-window tracking."
-            echo "Published VolumeScroll 1.7.2 to GitHub Releases."
+            gh release create v1.7.3 app/build/outputs/apk/release/VolumeScroll-v1.7.3.apk --title "VolumeScroll 1.7.3" --notes "Version 1.7.3. Release-signed APK; version label is read from the build configuration."
           fi
-          # Remove the broken 1.7.1 release only after the corrected replacement is published.
-          if gh release view v1.7.1 >/dev/null 2>&1; then
-            gh release delete v1.7.1 --yes
-            echo "Removed superseded VolumeScroll 1.7.1 release."
-          fi
-          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/v1.7.1" || true
-          # Ensure the previously withdrawn 1.7.0 tag/release stays absent.
-          gh release delete v1.7.0 --yes 2>/dev/null || true
-          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/v1.7.0" || true
-      - name: Remove superseded APK artifacts
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const oldNames = new Set(['VolumeScroll-v1.4', 'VolumeScroll-v1.4.1', 'VolumeScroll-v1.4.5', 'VolumeScroll-v1.4.6', 'VolumeScroll-v1.4.7']);
-            const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              per_page: 100
-            });
-            for (const artifact of artifacts) {
-              if (oldNames.has(artifact.name) && artifact.workflow_run?.id !== context.runId) {
-                await github.rest.actions.deleteArtifact({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  artifact_id: artifact.id
-                });
-                core.info(`Deleted superseded artifact: ${artifact.name} (${artifact.id})`);
-              }
-            }
