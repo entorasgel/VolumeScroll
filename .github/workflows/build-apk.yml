@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, test/swipe-trail-overlay ]
   workflow_dispatch:
 
 permissions:
@@ -53,28 +53,28 @@ jobs:
           test -n "$VS_KEY_PASSWORD"
           test -n "$VS_KEYSTORE_PASSWORD"
           gradle --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/VolumeScroll-test-swipe-trail.apk
 
       - name: Verify APK signature
         run: |
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/VolumeScroll-test-swipe-trail.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VolumeScroll-v1.7.4
-          path: app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk
+          name: VolumeScroll-test-swipe-trail
+          path: app/build/outputs/apk/release/VolumeScroll-test-swipe-trail.apk
           if-no-files-found: error
 
       - name: Publish APK to GitHub Releases
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.7.4 Release'))
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'Publish 1.7.4 Release')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view v1.7.4 >/dev/null 2>&1; then
-            gh release upload v1.7.4 app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk --clobber
+            gh release upload v1.7.4 app/build/outputs/apk/release/VolumeScroll-test-swipe-trail.apk --clobber
             gh release edit v1.7.4 --title "VolumeScroll 1.7.4" --notes "Version 1.7.4. OLED true-black dark theme and brighter accent colors; release-signed APK."
           else
-            gh release create v1.7.4 app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk --title "VolumeScroll 1.7.4" --notes "Version 1.7.4. OLED true-black dark theme and brighter accent colors; release-signed APK."
+            gh release create v1.7.4 app/build/outputs/apk/release/VolumeScroll-test-swipe-trail.apk --title "VolumeScroll 1.7.4" --notes "Version 1.7.4. OLED true-black dark theme and brighter accent colors; release-signed APK."
           fi
