@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">Volume Scroll</string>
-    <string name="accessibility_description">Перехватывает кнопки громкости и выполняет прокрутку жестом, когда функция включена.</string>
+    <string name="accessibility_description">Преобразует нажатия кнопок громкости или изменение громкости наушников в жест прокрутки, когда выбран соответствующий режим.</string>
 </resources>

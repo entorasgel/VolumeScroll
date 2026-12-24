@@ -74,9 +74,9 @@ class MainActivity : Activity() {
         page.addView(top)
         page.addView(space(26))
 
-        page.addView(label("Прокрутка\nодной кнопкой.", 31f, text, true))
+        page.addView(label("Прокрутка\nбез касаний.", 31f, text, true))
         page.addView(space(9))
-        page.addView(label("Управляй лентой кнопками громкости — без касаний экрана.", 15f, muted))
+        page.addView(label("Выбери удобный способ управления лентой: кнопками телефона или сенсорной панелью наушников.", 15f, muted))
         page.addView(space(24))
 
         val controlCard = card()
@@ -165,18 +165,34 @@ class MainActivity : Activity() {
         diagnosticCard.addView(space(10))
         diagnosticText = label("Диагностика появится после проверки", 11f, muted)
         diagnosticCard.addView(diagnosticText)
+        diagnosticCard.addView(space(12))
+        val refreshButton = TextView(this).apply {
+            text = "Обновить состояние"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+            background = rounded(surfaceAlt, 11)
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            setOnClickListener { updateStatus() }
+        }
+        diagnosticCard.addView(refreshButton)
         page.addView(diagnosticCard)
         page.addView(space(18))
 
         val setupCard = card()
         setupCard.addView(label("ПОДКЛЮЧЕНИЕ", 11f, muted, true, 1.2f))
         setupCard.addView(space(12))
-        setupCard.addView(label("Один раз разреши приложению управлять жестами.", 15f, text, true))
-        setupCard.addView(space(7))
-        setupCard.addView(label("Открой специальные возможности и активируй службу Volume Scroll.", 13f, muted))
+        setupCard.addView(label("Три шага до начала работы", 15f, text, true))
+        setupCard.addView(space(12))
+        setupCard.addView(label("01  Разреши службу Volume Scroll в специальных возможностях.", 13f, text))
+        setupCard.addView(space(8))
+        setupCard.addView(label("02  Вернись сюда — приложение автоматически обновит статус службы.", 13f, muted))
+        setupCard.addView(space(8))
+        setupCard.addView(label("03  Включи один из режимов управления выше.", 13f, muted))
         setupCard.addView(space(15))
         val settingsButton = TextView(this).apply {
-            text = "Открыть настройки  →"
+            text = "Шаг 1 · Открыть специальные возможности  →"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -218,7 +234,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.4.7", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.5.0", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
@@ -263,16 +279,21 @@ class MainActivity : Activity() {
         val active = prefs.getBoolean("enabled", false)
         val headphonesActive = prefs.getBoolean("headphones_enabled", false)
         statusTitle.text = when {
-            !serviceEnabled -> "Служба не подключена"
-            active -> "Режим кнопок телефона активен"
-            headphonesActive -> "Режим наушников активен"
-            else -> "Служба подключена"
+            !serviceEnabled -> "Требуется настройка службы"
+            active || headphonesActive -> "Прокрутка активна"
+            else -> "Приложение готово к работе"
+        }
+        val headphoneState = prefs.getString("headphone_state", "") ?: ""
+        val bluetoothSummary = when {
+            !headphonesActive -> ""
+            headphoneState.contains("подключены", ignoreCase = true) -> " · Bluetooth подключён"
+            else -> " · ожидание наушников"
         }
         statusDetail.text = when {
-            !serviceEnabled -> "Нажми кнопку ниже, чтобы подключить"
-            active -> "Прокрутка с кнопок громкости"
-            headphonesActive -> "Прокрутка с сенсорной панели наушников"
-            else -> "Выбери один из режимов управления"
+            !serviceEnabled -> "Шаг 1: активируй службу в специальных возможностях"
+            active -> "Управление кнопками телефона включено"
+            headphonesActive -> "Управление с наушников включено$bluetoothSummary"
+            else -> "Служба готова · выбери способ управления"
         }
         statusDot.background = rounded(
             when { !serviceEnabled -> 0xFFFFB45C.toInt(); active || headphonesActive -> accent; else -> muted }, 50
