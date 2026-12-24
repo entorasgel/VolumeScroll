@@ -1,6 +1,6 @@
 name: Build Android APK
-# Release trigger: Publish 1.5.0 Release
-# UX release includes guided setup and live status refresh.
+# Release trigger: Publish 1.6.0 Release
+# Adds configurable swipe duration, gesture length, and direction.
 on:
   push:
     branches: [ main ]
@@ -43,7 +43,7 @@ jobs:
       - name: Build debug APK
         run: |
           gradle --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.5.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.6.0.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -51,17 +51,17 @@ jobs:
           path: app/build/outputs/apk/debug/VolumeScroll-v1.5.0.apk
           if-no-files-found: error
       - name: Publish APK to GitHub Releases
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.5.0 Release'))
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.6.0 Release'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.5.0 >/dev/null 2>&1; then
-            gh release upload v1.5.0 app/build/outputs/apk/debug/VolumeScroll-v1.5.0.apk --clobber
+          if gh release view v1.6.0 >/dev/null 2>&1; then
+            gh release upload v1.6.0 app/build/outputs/apk/debug/VolumeScroll-v1.5.0.apk --clobber
             echo "Updated VolumeScroll 1.5.0 APK asset on GitHub Releases."
           else
-            gh release create v1.5.0 app/build/outputs/apk/debug/VolumeScroll-v1.5.0.apk \
-              --title "VolumeScroll 1.5.0" \
-              --notes "UX update: clearer mode status, guided accessibility setup, and manual diagnostics refresh."
+            gh release create v1.6.0 app/build/outputs/apk/debug/VolumeScroll-v1.5.0.apk \
+              --title "VolumeScroll 1.6.0" \
+              --notes "Adds configurable swipe duration, gesture length, and direction. Existing phone-button and headphone controls are preserved; defaults match the previous gesture."
             echo "Published VolumeScroll 1.5.0 to GitHub Releases."
           fi
       - name: Remove superseded APK artifacts
