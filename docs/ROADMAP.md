@@ -249,3 +249,19 @@ APK asset `VolumeScroll-v1.6.1.apk` проверен; размер — 841 475 �
 - Сохранены правила приложений и остальные изменения 1.7.1.
 - Версия приложения: 1.7.2, versionCode 21.
 - Сборка и пользовательская проверка ожидаются.
+
+
+### v1.8.0 — OLED redesign and reliable APK updates — in progress
+
+- Work branch: `release/v1.8.0-oled`; stable `main` branch remains unchanged.
+- User-approved visual direction: Minimal OLED; pure black background `#000000`, graphite surfaces, existing mint accent `#75E0C1`.
+- User requested no icon next to the swipe-settings heading; the redesigned swipe screen uses a plain text heading.
+- Reworked the main activity into Home, Swipe settings, and About navigation screens. Service controls, app rules, and diagnostics remain available from Home.
+- Reworked app rules palette to OLED black with the existing mint accent.
+- Version source is now `BuildConfig.VERSION_NAME`; static stale version label removed.
+- App version set to `1.8.0`, `versionCode 22`.
+- Added release signing configuration using GitHub Actions secrets: `VS_KEYSTORE_BASE64`, `VS_KEYSTORE_PASSWORD`, `VS_KEY_ALIAS`, `VS_KEY_PASSWORD`.
+- CI on the feature branch builds a debug validation APK only. A signed release is built/published only from main after secrets are configured.
+- The second reported Accessibility Service switching issue is explicitly out of scope and must not be changed.
+- Important migration note: earlier debug APKs were signed with ephemeral runner debug keys. A one-time uninstall/reinstall may be required when switching to the persistent release key; subsequent upgrades should use the same release keystore.
+- Build and device testing are not yet confirmed.
