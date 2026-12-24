@@ -41,32 +41,32 @@ jobs:
       - name: Build debug APK
         run: |
           gradle --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.4.6.apk
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/VolumeScroll-v1.4.7.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VolumeScroll-v1.4.6
-          path: app/build/outputs/apk/debug/VolumeScroll-v1.4.6.apk
+          name: VolumeScroll-v1.4.7
+          path: app/build/outputs/apk/debug/VolumeScroll-v1.4.7.apk
           if-no-files-found: error
       - name: Publish APK to GitHub Releases
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.4.6 Release'))
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, 'Publish 1.4.7 Release'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.4.6 >/dev/null 2>&1; then
-            gh release upload v1.4.6 app/build/outputs/apk/debug/VolumeScroll-v1.4.6.apk --clobber
-            echo "Updated VolumeScroll 1.4.6 APK asset on GitHub Releases."
+          if gh release view v1.4.7 >/dev/null 2>&1; then
+            gh release upload v1.4.7 app/build/outputs/apk/debug/VolumeScroll-v1.4.7.apk --clobber
+            echo "Updated VolumeScroll 1.4.7 APK asset on GitHub Releases."
           else
-            gh release create v1.4.6 app/build/outputs/apk/debug/VolumeScroll-v1.4.6.apk \
-              --title "VolumeScroll 1.4.6" \
-              --notes "Energy-efficiency update: adaptive audio monitoring and event-driven Bluetooth device detection."
-            echo "Published VolumeScroll 1.4.6 to GitHub Releases."
+            gh release create v1.4.7 app/build/outputs/apk/debug/VolumeScroll-v1.4.7.apk \
+              --title "VolumeScroll 1.4.7" \
+              --notes "Reliability update: safer volume restoration, lifecycle cleanup, and protection against stale delayed tasks."
+            echo "Published VolumeScroll 1.4.7 to GitHub Releases."
           fi
       - name: Remove superseded APK artifacts
         uses: actions/github-script@v7
         with:
           script: |
-            const oldNames = new Set(['VolumeScroll-v1.4', 'VolumeScroll-v1.4.1', 'VolumeScroll-v1.4.5']);
+            const oldNames = new Set(['VolumeScroll-v1.4', 'VolumeScroll-v1.4.1', 'VolumeScroll-v1.4.5', 'VolumeScroll-v1.4.6']);
             const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
               owner: context.repo.owner,
               repo: context.repo.repo,
