@@ -31,13 +31,13 @@ class ExcludedAppsActivity : Activity() {
     private val selected = mutableSetOf<String>()
     private var mode = "exclude"
 
-    private var bg = Color.rgb(16, 19, 24)
-    private var surface = Color.rgb(27, 32, 40)
-    private var surfaceAlt = Color.rgb(36, 43, 53)
+    private var bg = Color.rgb(0, 0, 0)
+    private var surface = Color.rgb(18, 18, 18)
+    private var surfaceAlt = Color.rgb(27, 27, 27)
     private var primary = Color.WHITE
     private var muted = Color.rgb(154, 165, 180)
     private var accent = Color.rgb(117, 224, 193)
-    private var border = Color.rgb(48, 57, 70)
+    private var border = Color.rgb(41, 41, 41)
 
     private data class LaunchableApp(
         val packageName: String,
@@ -50,9 +50,7 @@ class ExcludedAppsActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        window.decorView.systemUiVisibility = if (isLightTheme()) {
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        } else 0
+        window.decorView.systemUiVisibility = 0
 
         // Migrate the v1.7.0 selection without losing existing choices.
         val legacy = prefs.getStringSet("excluded_apps", emptySet()) ?: emptySet()
@@ -298,26 +296,17 @@ class ExcludedAppsActivity : Activity() {
     }
 
     private fun applySavedTheme() {
-        if (isLightTheme()) {
-            bg = Color.rgb(244, 246, 248)
-            surface = Color.WHITE
-            surfaceAlt = Color.rgb(238, 241, 244)
-            primary = Color.rgb(23, 33, 43)
-            muted = Color.rgb(102, 115, 130)
-            accent = Color.rgb(8, 127, 104)
-            border = Color.rgb(220, 226, 232)
-        }
+        // v1.8.0 uses the OLED-black palette consistently across all screens.
+        bg = Color.BLACK
+        surface = Color.rgb(18, 18, 18)
+        surfaceAlt = Color.rgb(27, 27, 27)
+        primary = Color.WHITE
+        muted = Color.rgb(154, 154, 154)
+        accent = Color.rgb(117, 224, 193)
+        border = Color.rgb(41, 41, 41)
     }
 
-    private fun isLightTheme(): Boolean {
-        val saved = prefs.getString("theme_mode", "system") ?: "system"
-        return when (saved) {
-            "light" -> true
-            "dark" -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_NO
-        }
-    }
+    private fun isLightTheme(): Boolean = false
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
