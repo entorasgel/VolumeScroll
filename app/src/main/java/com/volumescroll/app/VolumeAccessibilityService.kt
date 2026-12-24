@@ -332,18 +332,33 @@ class VolumeAccessibilityService : AccessibilityService() {
             event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
         ) return false
         refreshActivePackageFromWindow()
-        if (!prefs.getBoolean("enabled", false) ||
-            prefs.getBoolean("headphones_enabled", false) ||
-            !shouldConvertInCurrentApp()
-        ) return false
+        val phoneMode = prefs.getBoolean("enabled", false)
+        val headphoneMode = prefs.getBoolean("headphones_enabled", false) && !phoneMode
 
+        // Consume volume keys in headphone mode to prevent Android's system volume panel.
+        if (headphoneMode) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                prefs.edit().putString(
+                    "last_input",
+                    "Наушники: кнопка громкости " + if (up) "вверх" else "вниз"
+                ).apply()
+                val actualUp = if (prefs.getBoolean("reverse_direction", false)) !up else up
+                showSwipeTrail(actualUp)
+                performScroll(up, "Наушники")
+            }
+            return true
+        }
+
+        if (!phoneMode || !shouldConvertInCurrentApp()) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
             prefs.edit().putString(
                 "last_input",
                 "Кнопка телефона: " + if (up) "громкость +" else "громкость −"
             ).apply()
-            showSwipeTrail(up)
+            val actualUp = if (prefs.getBoolean("reverse_direction", false)) !up else up
+            showSwipeTrail(actualUp)
             performScroll(up, "Телефон")
         }
         return true
