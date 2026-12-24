@@ -31,13 +31,13 @@ class ExcludedAppsActivity : Activity() {
     private val selected = mutableSetOf<String>()
     private var mode = "exclude"
 
-    private var bg = Color.rgb(16, 19, 24)
-    private var surface = Color.rgb(27, 32, 40)
-    private var surfaceAlt = Color.rgb(36, 43, 53)
+    private var bg = Color.rgb(0, 0, 0)
+    private var surface = Color.rgb(11, 11, 11)
+    private var surfaceAlt = Color.rgb(21, 21, 21)
     private var primary = Color.WHITE
-    private var muted = Color.rgb(154, 165, 180)
-    private var accent = Color.rgb(117, 224, 193)
-    private var border = Color.rgb(48, 57, 70)
+    private var muted = Color.rgb(168, 179, 194)
+    private var accent = Color.rgb(139, 255, 219)
+    private var border = Color.rgb(41, 41, 41)
 
     private data class LaunchableApp(
         val packageName: String,
