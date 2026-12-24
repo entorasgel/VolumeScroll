@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
@@ -205,6 +206,67 @@ class MainActivity : Activity() {
         page.addView(setupCard)
         page.addView(space(22))
 
+        val settingsCard = card()
+        settingsCard.addView(label("НАСТРОЙКИ СВАЙПА", 11f, muted, true, 1.2f))
+        settingsCard.addView(space(14))
+
+        val durationValue = label("", 13f, accent, true)
+        settingsCard.addView(rowOf(label("Скорость свайпа", 14f, text, true), durationValue))
+        settingsCard.addView(space(5))
+        settingsCard.addView(label("Меньше значение — быстрее жест", 11f, muted))
+        val durationSeek = SeekBar(this).apply {
+            max = 500
+            progress = (prefs.getInt("swipe_duration_ms", 260) - 100).coerceIn(0, 500)
+        }
+        durationValue.text = "${100 + durationSeek.progress} мс"
+        durationSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = 100 + progress
+                durationValue.text = "$value мс"
+                if (fromUser) prefs.edit().putInt("swipe_duration_ms", value).apply()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        settingsCard.addView(durationSeek)
+        settingsCard.addView(space(12))
+
+        val lengthValue = label("", 13f, accent, true)
+        settingsCard.addView(rowOf(label("Длина жеста", 14f, text, true), lengthValue))
+        settingsCard.addView(space(5))
+        settingsCard.addView(label("Доля высоты экрана, которую проходит свайп", 11f, muted))
+        val lengthSeek = SeekBar(this).apply {
+            max = 50
+            progress = (prefs.getInt("swipe_length_percent", 44) - 20).coerceIn(0, 50)
+        }
+        lengthValue.text = "${20 + lengthSeek.progress}% высоты экрана"
+        lengthSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = 20 + progress
+                lengthValue.text = "$value% высоты экрана"
+                if (fromUser) prefs.edit().putInt("swipe_length_percent", value).apply()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        settingsCard.addView(lengthSeek)
+        settingsCard.addView(space(10))
+
+        val reverseSwitch = Switch(this).apply {
+            text = "Обратное направление"
+            textSize = 14f
+            setTextColor(text)
+            isChecked = prefs.getBoolean("reverse_direction", false)
+            thumbTintList = ColorStateList.valueOf(accent)
+            trackTintList = ColorStateList.valueOf(muted)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("reverse_direction", checked).apply()
+            }
+        }
+        settingsCard.addView(reverseSwitch)
+        page.addView(settingsCard)
+        page.addView(space(18))
+
         page.addView(label("КАК ЭТО РАБОТАЕТ", 11f, muted, true, 1.2f))
         page.addView(space(10))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -234,7 +296,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.5.0", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.6.0", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
