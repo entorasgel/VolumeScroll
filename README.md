@@ -1,14 +1,14 @@
-# VolumeScroll 1.4.5
+# VolumeScroll 1.6.1
 
 Android app for turning volume controls into vertical swipe gestures.
 
 ## Download
 
-Download the standalone APK from the [GitHub Releases page](https://github.com/entorasgel/VolumeScroll/releases/latest). Open the **VolumeScroll 1.4.5** release and download `VolumeScroll-v1.4.5.apk` under **Assets**. This is a direct APK file; no ZIP extraction is needed.
+Download the standalone APK from the [GitHub Releases page](https://github.com/entorasgel/VolumeScroll/releases/latest). Open the **VolumeScroll 1.6.1** release and download `VolumeScroll-v1.6.1.apk` under **Assets**. This is a direct APK file; no ZIP extraction is needed.
 
 ## Install
 
-1. Download `VolumeScroll-v1.4.5.apk` on the Android phone.
+1. Download `VolumeScroll-v1.6.1.apk` on the Android phone.
 2. Open the APK.
 3. If Android blocks the installation, allow **Install unknown apps** for the app used to open the APK (for example, Chrome or Files), then retry.
 4. Complete installation and open **VolumeScroll**.
@@ -27,6 +27,8 @@ Download the standalone APK from the [GitHub Releases page](https://github.com/e
 - Separate mutually exclusive modes for phone volume buttons and headphone stem volume gestures.
 - In headphone mode, the app detects a media-volume change, sends the corresponding swipe, then restores the previous phone media-volume level.
 - Diagnostics are displayed in a dedicated panel below the phone-key and headphone controls, showing service state, the latest detected input and the gesture result.
+- Configurable swipe duration, gesture length and direction, with a one-tap reset to defaults.
+- Separate status card and diagnostics.
 - Light and dark appearance options.
 
 ## Troubleshooting
