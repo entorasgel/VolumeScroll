@@ -74,7 +74,7 @@ jobs:
         run: |
           if gh release view v1.7.4 >/dev/null 2>&1; then
             gh release upload v1.7.4 app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk --clobber
-            gh release edit v1.7.4 --title "VolumeScroll 1.7.3" --notes "Version 1.7.3. Release-signed APK; version label is read from the build configuration."
+            gh release edit v1.7.4 --title "VolumeScroll 1.7.4" --notes "Version 1.7.4. OLED true-black dark theme and brighter accent colors; release-signed APK."
           else
-            gh release create v1.7.4 app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk --title "VolumeScroll 1.7.3" --notes "Version 1.7.3. Release-signed APK; version label is read from the build configuration."
+            gh release create v1.7.4 app/build/outputs/apk/release/VolumeScroll-v1.7.4.apk --title "VolumeScroll 1.7.4" --notes "Version 1.7.4. OLED true-black dark theme and brighter accent colors; release-signed APK."
           fi
