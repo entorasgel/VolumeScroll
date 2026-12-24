@@ -46,6 +46,11 @@ class MainActivity : Activity() {
         showTab(0)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::toggle.isInitialized) updateStatus()
+    }
+
     private fun buildShell() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
