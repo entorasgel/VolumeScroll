@@ -1,42 +1,46 @@
-# VolumeScroll 1.6.1
+# VolumeScroll 1.7.1
 
-Android app for turning volume controls into vertical swipe gestures.
+Android app that turns phone volume buttons or compatible headphone volume gestures into vertical swipe gestures.
 
 ## Download
 
-Download the standalone APK from the [GitHub Releases page](https://github.com/entorasgel/VolumeScroll/releases/latest). Open the **VolumeScroll 1.6.1** release and download `VolumeScroll-v1.6.1.apk` under **Assets**. This is a direct APK file; no ZIP extraction is needed.
+Get the latest standalone APK from [GitHub Releases](https://github.com/entorasgel/VolumeScroll/releases/latest). Download `VolumeScroll-v1.7.1.apk` under **Assets**. No ZIP extraction is needed.
 
 ## Install
 
-1. Download `VolumeScroll-v1.6.1.apk` on the Android phone.
-2. Open the APK.
-3. If Android blocks the installation, allow **Install unknown apps** for the app used to open the APK (for example, Chrome or Files), then retry.
-4. Complete installation and open **VolumeScroll**.
-5. On the first launch, tap the button to open Accessibility settings.
-6. Find **VolumeScroll** in the list of downloaded/installed accessibility services and enable it. Confirm Android's warning.
-7. Return to VolumeScroll. The app should show that the accessibility service is connected.
-8. Select one operating mode:
-   - **Phone buttons** — volume buttons on the phone trigger vertical swipes.
-   - **Headphones** — changing volume with headphone controls triggers vertical swipes. This requires the headphone gesture to change Android's media volume; behavior can depend on the phone, earbuds and Bluetooth volume-sync setting.
-9. Keep only one mode enabled. Enabling one mode automatically disables the other.
+1. Download `VolumeScroll-v1.7.1.apk` on your Android phone.
+2. Open the APK and install it over the previous VolumeScroll version. Existing swipe settings are preserved.
+3. If Android blocks installation, allow **Install unknown apps** for the app used to open the APK, then retry.
+4. Open VolumeScroll and make sure its Accessibility service is enabled.
+5. Select one operating mode:
+   - **Phone buttons** — phone volume buttons trigger vertical swipes.
+   - **Headphones** — a headphone volume change triggers a swipe and restores the previous phone media-volume level. The earbuds must send their volume change to Android.
+6. Only one control mode can be active at a time.
 
-## Features
+## App rules
 
-- Volume Up triggers an upward swipe.
-- Volume Down triggers a downward swipe.
-- Separate mutually exclusive modes for phone volume buttons and headphone stem volume gestures.
-- In headphone mode, the app detects a media-volume change, sends the corresponding swipe, then restores the previous phone media-volume level.
-- Diagnostics are displayed in a dedicated panel below the phone-key and headphone controls, showing service state, the latest detected input and the gesture result.
-- Configurable swipe duration, gesture length and direction, with a one-tap reset to defaults.
-- Separate status card and diagnostics.
-- Light and dark appearance options.
+Open **App rules** from the main screen. There are three ways to control where VolumeScroll works:
+
+- **Exclusions** — works in every app except the selected apps.
+- **Whitelist** — works only in the selected apps.
+- **All apps** — ignores the selection and works everywhere.
+
+The app list includes icons, name search, alphabetical sorting, **Select all**, **Clear selection**, and a selected-app counter. The same app rules apply to phone buttons and headphone gestures. The list follows the app's system/light/dark appearance setting.
+
+## Other features
+
+- Configurable swipe duration, gesture length and direction.
+- One-tap reset of swipe settings to 260 ms, 44% screen height and normal direction.
+- Separate service status and diagnostics.
+- Mutually exclusive phone-button and headphone modes.
 
 ## Troubleshooting
 
 - If phone-button scrolling stops, open Android **Settings → Accessibility → VolumeScroll**, turn the service off and on again, then return to the app.
-- If headphone gestures are not detected, check that the headphone mode is selected and that Bluetooth volume synchronization allows the earbud gesture to change Android's media volume. If the earbuds adjust only their internal volume, Android cannot expose that change to the app.
-- On Xiaomi/MIUI/HyperOS, if the service stops in the background, allow VolumeScroll to run without battery restrictions where that option is available.
+- If headphone gestures are not detected, check that the headphone mode is selected and Bluetooth volume synchronization allows the earbuds to change Android's media volume.
+- If app rules do not update after installing an update, turn the VolumeScroll Accessibility service off and on again.
+- On Xiaomi/MIUI/HyperOS, allow VolumeScroll to run without battery restrictions where available.
 
-## Compatibility notes
+## Compatibility
 
-Requires Android 8.0 or later. Accessibility access is required to receive volume-key events and dispatch swipe gestures. Android and manufacturer-specific restrictions can affect behavior; test on the target device.
+Requires Android 8.0 or later. Accessibility access is required to receive volume-key events, identify the active app for app rules, and dispatch swipe gestures. Android and manufacturer-specific restrictions can affect behavior; test on the target device.

@@ -57,7 +57,8 @@ jobs:
         run: |
           if gh release view v1.7.1 >/dev/null 2>&1; then
             gh release upload v1.7.1 app/build/outputs/apk/debug/VolumeScroll-v1.7.1.apk --clobber
-            echo "Updated VolumeScroll 1.7.1 APK asset on GitHub Releases."
+            gh release edit v1.7.1 --title "VolumeScroll 1.7.1" --notes "Adds app rules (exclusions, whitelist, all apps), bulk selection, search, alphabetical sorting, and reliable active-window tracking. Preserves phone-button and headphone controls and existing swipe settings."
+            echo "Updated VolumeScroll 1.7.1 APK asset and release notes on GitHub Releases."
           else
             gh release create v1.7.1 app/build/outputs/apk/debug/VolumeScroll-v1.7.1.apk \
               --title "VolumeScroll 1.7.1" \
