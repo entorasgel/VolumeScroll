@@ -30,6 +30,7 @@ class VolumeAccessibilityService : AccessibilityService() {
     private var pendingRestoreRunnable: Runnable? = null
     private var audioCallbackRegistered = false
     @Volatile private var monitorActive = false
+    @Volatile private var activePackageName: String? = null
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "enabled" || key == "headphones_enabled") {
@@ -58,7 +59,12 @@ class VolumeAccessibilityService : AccessibilityService() {
                 }
 
                 val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if (!btConnected) {
+                if (isCurrentAppExcluded()) {
+                    // Excluded apps retain normal Android/headphone volume behavior.
+                    // Never dispatch a gesture or restore the previous volume here.
+                    cancelPendingRestore()
+                    baseline = current
+                } else if (!btConnected) {
                     // Headphone mode remains active without headphones, at a low polling rate.
                     baseline = current
                     setHeadphoneState("Bluetooth-наушники не обнаружены")
@@ -113,6 +119,7 @@ class VolumeAccessibilityService : AccessibilityService() {
             monitorHandler = Handler(thread.looper)
             prefs.registerOnSharedPreferenceChangeListener(prefsListener)
             baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            activePackageName = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
             btConnected = false
             restoring = false
             monitorActive = false
@@ -256,7 +263,29 @@ class VolumeAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val nextPackage = event.packageName?.toString() ?: return
+        // System UI owns transient overlays such as the volume panel; do not let
+        // those overlays replace the foreground app used for exclusion matching.
+        if (nextPackage == "com.android.systemui") return
+        if (nextPackage == activePackageName) return
+        activePackageName = nextPackage
+        monitorHandler?.post {
+            if (::audio.isInitialized) {
+                // Invalidate a pending restore from the app we just left, then
+                // establish a fresh baseline for the newly active app.
+                cancelPendingRestore()
+                baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            }
+        }
+    }
+
+    private fun isCurrentAppExcluded(): Boolean {
+        val packageName = activePackageName ?: return false
+        return prefs.getStringSet("excluded_apps", emptySet())?.contains(packageName) == true
+    }
+
     override fun onInterrupt() = Unit
 
     // Phone volume keys remain unchanged and work only in phone-button mode.
@@ -265,7 +294,8 @@ class VolumeAccessibilityService : AccessibilityService() {
             event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
         ) return false
         if (!prefs.getBoolean("enabled", false) ||
-            prefs.getBoolean("headphones_enabled", false)
+            prefs.getBoolean("headphones_enabled", false) ||
+            isCurrentAppExcluded()
         ) return false
 
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
