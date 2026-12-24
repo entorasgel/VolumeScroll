@@ -173,12 +173,12 @@ class ExcludedAppsActivity : Activity() {
             isChecked = mode == value
             setPadding(0, dp(5), 0, dp(2))
         }
-        val item = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(radio)
-            addView(label(description, 11f, muted).apply { setPadding(dp(32), 0, 0, dp(5)) })
-        }
-        modeGroup.addView(item)
+        // RadioButton must be a direct child of RadioGroup for single-choice
+        // behavior and checked-change callbacks to work reliably.
+        modeGroup.addView(radio)
+        modeGroup.addView(label(description, 11f, muted).apply {
+            setPadding(dp(32), 0, 0, dp(7))
+        })
     }
 
     @Suppress("DEPRECATION")
