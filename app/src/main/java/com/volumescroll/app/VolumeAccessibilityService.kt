@@ -75,7 +75,8 @@ class VolumeAccessibilityService : AccessibilityService() {
                         "last_input",
                         "Наушники: громкость " + if (up) "вверх" else "вниз"
                     ).apply()
-                    showSwipeTrail(up)
+                    val actualUp = if (prefs.getBoolean("reverse_direction", false)) !up else up
+                    showSwipeTrail(actualUp)
                     performScroll(up, "Наушники")
 
                     // Preserve the established volume-restoration behavior.
