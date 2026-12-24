@@ -75,6 +75,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                         "last_input",
                         "Наушники: громкость " + if (up) "вверх" else "вниз"
                     ).apply()
+                    showSwipeTrail(up)
                     performScroll(up, "Наушники")
 
                     // Preserve the established volume-restoration behavior.
@@ -258,6 +259,7 @@ class VolumeAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        SwipeTrailOverlay.hide(this)
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         stopMonitor()
         prefs.edit().putBoolean("service_connected", false).apply()
@@ -341,9 +343,16 @@ class VolumeAccessibilityService : AccessibilityService() {
                 "last_input",
                 "Кнопка телефона: " + if (up) "громкость +" else "громкость −"
             ).apply()
+            showSwipeTrail(up)
             performScroll(up, "Телефон")
         }
         return true
+    }
+
+    private fun showSwipeTrail(up: Boolean) {
+        if (prefs.getBoolean("swipe_animation_enabled", true)) {
+            SwipeTrailOverlay.show(this, up)
+        }
     }
 
     private fun setHeadphoneState(value: String) {
