@@ -259,7 +259,7 @@ class VolumeAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        SwipeTrailOverlay.hide(this)
+        SwipeTrailOverlay.hide()
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         stopMonitor()
         prefs.edit().putBoolean("service_connected", false).apply()
