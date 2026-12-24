@@ -1,10 +1,10 @@
-# VolumeScroll 1.7.2
+# VolumeScroll 1.8.0 (in development)
 
 Android app that turns phone volume buttons or compatible headphone volume gestures into vertical swipe gestures.
 
 ## Download
 
-Get the latest standalone APK from [GitHub Releases](https://github.com/entorasgel/VolumeScroll/releases/latest). Download `VolumeScroll-v1.7.2.apk` under **Assets**. No ZIP extraction is needed.
+The 1.8.0 build is under development on the `release/v1.8.0-oled` branch. Do not install branch-validation debug artifacts as release updates.
 
 ## Install
 
@@ -48,3 +48,11 @@ Requires Android 8.0 or later. Accessibility access is required to receive volum
 
 ### v1.7.2 hotfix
 Fixes the crash when opening App rules by declaring `ExcludedAppsActivity` in the Android manifest. Adds a launcher-intent `<queries>` declaration so the installed-app list can be populated on Android 11 and later.
+
+
+### v1.8.0 — in development
+- OLED-black interface (`#000000`) with graphite surfaces and the existing mint accent (`#75E0C1`).
+- New Home, Swipe settings, and About navigation.
+- App rules screen updated to the same OLED palette.
+- Version label reads the Gradle version dynamically.
+- Release APK signing is being migrated to a persistent keystore. A one-time uninstall/reinstall may be required when moving from older debug-signed APKs; future releases will share the persistent signing key.
