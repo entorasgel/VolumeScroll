@@ -289,14 +289,20 @@ class VolumeAccessibilityService : AccessibilityService() {
         try {
             val metrics = resources.displayMetrics
             val x = metrics.widthPixels * 0.5f
-            val start = if (up) metrics.heightPixels * 0.72f else metrics.heightPixels * 0.28f
-            val end = if (up) metrics.heightPixels * 0.28f else metrics.heightPixels * 0.72f
+            val durationMs = prefs.getInt("swipe_duration_ms", 260).coerceIn(100, 600).toLong()
+            val lengthFraction = prefs.getInt("swipe_length_percent", 44).coerceIn(20, 70) / 100f
+            val reverseDirection = prefs.getBoolean("reverse_direction", false)
+            val scrollUp = if (reverseDirection) !up else up
+            val centerY = metrics.heightPixels * 0.5f
+            val halfDistance = metrics.heightPixels * lengthFraction * 0.5f
+            val start = if (scrollUp) centerY + halfDistance else centerY - halfDistance
+            val end = if (scrollUp) centerY - halfDistance else centerY + halfDistance
             val path = Path().apply {
                 moveTo(x, start)
                 lineTo(x, end)
             }
             val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0, 260))
+                .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs))
                 .build()
             val accepted = dispatchGesture(
                 gesture,
