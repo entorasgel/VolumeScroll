@@ -91,39 +91,37 @@ internal object SwipeTrailOverlay {
     private class ArrowView(context: AccessibilityService, private val up: Boolean) : View(context) {
         var progress: Float = 0f
         private val density = resources.displayMetrics.density
-        private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8BFFDB.toInt()
-            strokeWidth = 13f * density
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            setShadowLayer(18f * density, 0f, 0f, 0xFF8BFFDB.toInt())
-        }
-        private val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFFFFFFF.toInt()
-            strokeWidth = 4f * density
+            strokeWidth = 2.2f * density
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
             style = Paint.Style.STROKE
         }
+
         init {
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val cx = width * 0.5f
             val cy = height * 0.5f
-            val travel = 54f * density
             val direction = if (up) -1f else 1f
+            // Move the whole arrow a clearly visible distance in the swipe direction.
+            val travel = 156f * density
             val tipY = cy + direction * ((progress - 0.5f) * travel)
-            val shaftLength = 54f * density
-            val headLength = 20f * density
-            val headHalfWidth = 17f * density
+            val shaftLength = 42f * density
+            val headLength = 12f * density
+            val headHalfWidth = 10f * density
             val tailY = tipY - direction * shaftLength
             val baseY = tipY - direction * headLength
-            val alpha = (255f * (1f - progress * 0.72f)).toInt().coerceIn(0, 255)
-            glow.alpha = (alpha * 0.72f).toInt()
-            core.alpha = alpha
+
+            // Fade in quickly, then fade out smoothly near the end of the travel.
+            val fadeIn = (progress / 0.12f).coerceIn(0f, 1f)
+            val fadeOut = ((1f - progress) / 0.30f).coerceIn(0f, 1f)
+            stroke.alpha = (255f * minOf(fadeIn, fadeOut)).toInt()
+
             val arrow = Path().apply {
                 moveTo(cx, tailY)
                 lineTo(cx, tipY)
@@ -131,8 +129,8 @@ internal object SwipeTrailOverlay {
                 lineTo(cx, tipY)
                 lineTo(cx + headHalfWidth, baseY)
             }
-            canvas.drawPath(arrow, glow)
-            canvas.drawPath(arrow, core)
+            canvas.drawPath(arrow, stroke)
         }
     }
+}
 }
