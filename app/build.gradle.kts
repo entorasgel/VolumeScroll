@@ -22,6 +22,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    buildFeatures { buildConfig = true }
+
     defaultConfig {
         applicationId = "com.volumescroll.app"
         minSdk = 26
