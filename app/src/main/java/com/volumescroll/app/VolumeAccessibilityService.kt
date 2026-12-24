@@ -87,7 +87,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                 setHeadphoneState("Ошибка мониторинга: " + e.javaClass.simpleName)
             } finally {
                 if (monitorActive) {
-                    monitorHandler?.postDelayed(this, if (btConnected) 60L else 1000L)
+                    monitorHandler?.postDelayed(this, if (btConnected) 50L else 1000L)
                 }
             }
         }
