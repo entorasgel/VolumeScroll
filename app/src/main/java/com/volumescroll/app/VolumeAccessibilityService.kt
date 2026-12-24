@@ -33,7 +33,7 @@ class VolumeAccessibilityService : AccessibilityService() {
     @Volatile private var activePackageName: String? = null
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "enabled" || key == "headphones_enabled") {
+        if (key == "enabled" || key == "headphones_enabled" || key == "app_scope_mode" || key == "app_rule_packages" || key == "excluded_apps") {
             monitorHandler?.post { syncMonitoringMode() }
         }
     }
@@ -59,7 +59,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                 }
 
                 val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if (isCurrentAppExcluded()) {
+                if ((!shouldConvertInCurrentApp())) {
                     // Excluded apps retain normal Android/headphone volume behavior.
                     // Never dispatch a gesture or restore the previous volume here.
                     cancelPendingRestore()
@@ -103,10 +103,11 @@ class VolumeAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         prefs.edit().putBoolean("service_connected", true).apply()
         serviceInfo = serviceInfo.apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             notificationTimeout = 100
-            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
 
         try {
@@ -264,26 +265,61 @@ class VolumeAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val nextPackage = event.packageName?.toString() ?: return
-        // System UI owns transient overlays such as the volume panel; do not let
-        // those overlays replace the foreground app used for exclusion matching.
-        if (nextPackage == "com.android.systemui") return
-        if (nextPackage == activePackageName) return
-        activePackageName = nextPackage
+        if (event == null) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
+
+        val eventPackage = event.packageName?.toString()
+        val rootPackage = try {
+            rootInActiveWindow?.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        }
+        // Prefer event package on activity transitions, active root on window changes.
+        // Ignore System UI overlays so the underlying app remains the foreground target.
+        val candidates = if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            listOf(eventPackage, rootPackage)
+        } else {
+            listOf(rootPackage, eventPackage)
+        }
+        val nextPackage = candidates.firstOrNull {
+            !it.isNullOrBlank() && it != "com.android.systemui"
+        } ?: return
+        updateActivePackage(nextPackage)
+    }
+
+    private fun refreshActivePackageFromWindow() {
+        val packageName = try {
+            rootInActiveWindow?.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        } ?: return
+        if (packageName != "com.android.systemui") updateActivePackage(packageName)
+    }
+
+    private fun updateActivePackage(packageName: String) {
+        if (packageName == activePackageName) return
+        activePackageName = packageName
         monitorHandler?.post {
             if (::audio.isInitialized) {
-                // Invalidate a pending restore from the app we just left, then
-                // establish a fresh baseline for the newly active app.
                 cancelPendingRestore()
                 baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             }
         }
     }
 
-    private fun isCurrentAppExcluded(): Boolean {
-        val packageName = activePackageName ?: return false
-        return prefs.getStringSet("excluded_apps", emptySet())?.contains(packageName) == true
+    private fun shouldConvertInCurrentApp(): Boolean {
+        val packageName = activePackageName
+        val selected = prefs.getStringSet(
+            "app_rule_packages",
+            prefs.getStringSet("excluded_apps", emptySet())
+        ) ?: emptySet()
+        return when (prefs.getString("app_scope_mode", "exclude")) {
+            "all" -> true
+            "whitelist" -> packageName != null && selected.contains(packageName)
+            else -> packageName == null || !selected.contains(packageName)
+        }
     }
 
     override fun onInterrupt() = Unit
@@ -293,9 +329,10 @@ class VolumeAccessibilityService : AccessibilityService() {
         if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
             event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
         ) return false
+        refreshActivePackageFromWindow()
         if (!prefs.getBoolean("enabled", false) ||
             prefs.getBoolean("headphones_enabled", false) ||
-            isCurrentAppExcluded()
+            !shouldConvertInCurrentApp()
         ) return false
 
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {

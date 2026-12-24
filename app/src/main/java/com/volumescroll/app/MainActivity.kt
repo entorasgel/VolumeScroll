@@ -212,10 +212,10 @@ class MainActivity : Activity() {
         val exclusionsCard = card()
         exclusionsCard.addView(label("ИСКЛЮЧЕНИЯ ПРИЛОЖЕНИЙ", 11f, muted, true, 1.2f))
         exclusionsCard.addView(space(8))
-        exclusionsCard.addView(label("Выбери приложения, в которых кнопки и наушники должны регулировать громкость обычным способом — без свайпов.", 12f, muted))
+        exclusionsCard.addView(label("Настрой, в каких приложениях VolumeScroll должен выполнять прокрутку.", 12f, muted))
         exclusionsCard.addView(space(12))
         val exclusionsButton = TextView(this).apply {
-            text = "Настроить исключения  →"
+            text = "Настроить правила приложений  →"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -338,7 +338,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.7.0", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.7.1", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
