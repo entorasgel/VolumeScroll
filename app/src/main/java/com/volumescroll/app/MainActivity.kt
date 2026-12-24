@@ -230,6 +230,20 @@ class MainActivity : Activity() {
 
         val settingsCard = card()
         settingsCard.addView(label("НАСТРОЙКИ СВАЙПА", 11f, muted, true, 1.2f))
+        settingsCard.addView(space(12))
+        val animationSwitch = Switch(this).apply {
+            text = "Анимация следа свайпа"
+            textSize = 14f
+            isChecked = prefs.getBoolean("swipe_animation_enabled", true)
+            thumbTintList = ColorStateList.valueOf(accent)
+            trackTintList = ColorStateList.valueOf(muted)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("swipe_animation_enabled", checked).apply()
+            }
+        }
+        settingsCard.addView(animationSwitch)
+        settingsCard.addView(space(4))
+        settingsCard.addView(label("Показывать короткий светящийся след при каждом преобразованном нажатии громкости.", 11f, muted))
         settingsCard.addView(space(14))
 
         val durationValue = label("", 13f, accent, true)
