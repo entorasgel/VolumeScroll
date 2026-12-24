@@ -69,11 +69,12 @@ internal object SwipeTrailOverlay {
     }
 
     fun hide(context: Context) {
-        animator?.removeAllUpdateListeners()
-        animator?.cancel()
-        animator = null
         val old = root
         root = null
+        val running = animator
+        animator = null
+        running?.removeAllUpdateListeners()
+        running?.cancel()
         if (old != null) {
             try {
                 val wm = context.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
