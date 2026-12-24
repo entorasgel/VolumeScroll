@@ -210,7 +210,7 @@ class MainActivity : Activity() {
         page.addView(space(22))
 
         val exclusionsCard = card()
-        exclusionsCard.addView(label("ИСКЛЮЧЕНИЯ ПРИЛОЖЕНИЙ", 11f, muted, true, 1.2f))
+        exclusionsCard.addView(label("ПРАВИЛА ПРИЛОЖЕНИЙ", 11f, muted, true, 1.2f))
         exclusionsCard.addView(space(8))
         exclusionsCard.addView(label("Настрой, в каких приложениях VolumeScroll должен выполнять прокрутку.", 12f, muted))
         exclusionsCard.addView(space(12))
