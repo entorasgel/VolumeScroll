@@ -47,56 +47,19 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
     }
 
+    // Headphone mode must never change or restore STREAM_MUSIC volume.
+    // Volume-key input is handled exclusively by onKeyEvent(), which consumes the key
+    // before Android can show its native volume UI. This monitor only refreshes a
+    // passive baseline; it must not trigger gestures or call setStreamVolume().
     private val monitor = object : Runnable {
         override fun run() {
             if (!monitorActive) return
             try {
-                if (!prefs.getBoolean("headphones_enabled", false) ||
-                    prefs.getBoolean("enabled", false)
-                ) {
-                    syncMonitoringMode()
-                    return
-                }
-
-                val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if ((!shouldConvertInCurrentApp())) {
-                    // Excluded apps retain normal Android/headphone volume behavior.
-                    // Never dispatch a gesture or restore the previous volume here.
-                    cancelPendingRestore()
-                    baseline = current
-                } else if (!btConnected) {
-                    // Headphone mode remains active without headphones, at a low polling rate.
-                    baseline = current
-                    setHeadphoneState("Bluetooth-наушники не обнаружены")
-                } else if (!restoring && current != baseline) {
-                    val previous = baseline
-                    val up = current > previous
-                    prefs.edit().putString(
-                        "last_input",
-                        "Наушники: громкость " + if (up) "вверх" else "вниз"
-                    ).apply()
-                    val actualUp = if (prefs.getBoolean("reverse_direction", false)) !up else up
-                    showSwipeTrail(actualUp)
-                    performScroll(up, "Наушники")
-
-                    // Preserve the established volume-restoration behavior.
-                    restoring = true
-                    try {
-                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
-                    } catch (e: Exception) {
-                        setHeadphoneState("Не удалось вернуть громкость: " + e.javaClass.simpleName)
-                    }
-                    scheduleRestoreCompletion()
-                } else if (!restoring) {
-                    baseline = current
-                }
+                baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             } catch (e: Exception) {
-                Log.e("VolumeScroll", "Audio monitor error", e)
-                setHeadphoneState("Ошибка мониторинга: " + e.javaClass.simpleName)
+                Log.e("VolumeScroll", "Passive headphone monitor error", e)
             } finally {
-                if (monitorActive) {
-                    monitorHandler?.postDelayed(this, if (btConnected) 50L else 1000L)
-                }
+                if (monitorActive) monitorHandler?.postDelayed(this, 1000L)
             }
         }
     }
