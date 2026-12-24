@@ -1,14 +1,14 @@
-# VolumeScroll 1.7.1
+# VolumeScroll 1.7.2
 
 Android app that turns phone volume buttons or compatible headphone volume gestures into vertical swipe gestures.
 
 ## Download
 
-Get the latest standalone APK from [GitHub Releases](https://github.com/entorasgel/VolumeScroll/releases/latest). Download `VolumeScroll-v1.7.1.apk` under **Assets**. No ZIP extraction is needed.
+Get the latest standalone APK from [GitHub Releases](https://github.com/entorasgel/VolumeScroll/releases/latest). Download `VolumeScroll-v1.7.2.apk` under **Assets**. No ZIP extraction is needed.
 
 ## Install
 
-1. Download `VolumeScroll-v1.7.1.apk` on your Android phone.
+1. Download `VolumeScroll-v1.7.2.apk` on your Android phone.
 2. Open the APK and install it over the previous VolumeScroll version. Existing swipe settings are preserved.
 3. If Android blocks installation, allow **Install unknown apps** for the app used to open the APK, then retry.
 4. Open VolumeScroll and make sure its Accessibility service is enabled.
@@ -44,3 +44,7 @@ The app list includes icons, name search, alphabetical sorting, **Select all**, 
 ## Compatibility
 
 Requires Android 8.0 or later. Accessibility access is required to receive volume-key events, identify the active app for app rules, and dispatch swipe gestures. Android and manufacturer-specific restrictions can affect behavior; test on the target device.
+
+
+### v1.7.2 hotfix
+Fixes the crash when opening App rules by declaring `ExcludedAppsActivity` in the Android manifest. Adds a launcher-intent `<queries>` declaration so the installed-app list can be populated on Android 11 and later.

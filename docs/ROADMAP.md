@@ -238,3 +238,14 @@ APK asset `VolumeScroll-v1.6.1.apk` проверен; размер — 841 475 �
 
 - Release v1.7.1: https://github.com/entorasgel/VolumeScroll/releases/tag/v1.7.1
 - Workflow: https://github.com/entorasgel/VolumeScroll/actions/runs/51547310532
+
+
+### v1.7.1 — экран правил не запускается
+Пользователь обнаружил вылет при нажатии «Настроить правила приложений». Причина: `ExcludedAppsActivity` отсутствовала в AndroidManifest.xml; также не была объявлена package visibility для launcher apps. Релиз 1.7.1 заменяется hotfix-версией 1.7.2.
+
+### v1.7.2 — hotfix манифеста
+- Зарегистрирована `.ExcludedAppsActivity` с `exported=false`.
+- Добавлен `<queries>` с MAIN + LAUNCHER для обнаружения запускаемых приложений на Android 11+.
+- Сохранены правила приложений и остальные изменения 1.7.1.
+- Версия приложения: 1.7.2, versionCode 21.
+- Сборка и пользовательская проверка ожидаются.
