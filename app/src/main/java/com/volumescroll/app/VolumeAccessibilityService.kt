@@ -4,7 +4,9 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Path
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
@@ -21,80 +23,78 @@ class VolumeAccessibilityService : AccessibilityService() {
     private var monitorHandler: Handler? = null
     private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
 
-    // These fields are accessed only by the monitor thread.
+    // Monitor state is confined to VolumeScrollAudioMonitor.
     private var baseline = 0
     private var btConnected = false
     private var restoring = false
+    private var audioCallbackRegistered = false
     @Volatile private var monitorActive = false
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "enabled" || key == "headphones_enabled") {
+            monitorHandler?.post { syncMonitoringMode() }
+        }
+    }
+
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            refreshBluetoothConnection()
+        }
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            refreshBluetoothConnection()
+        }
+    }
 
     private val monitor = object : Runnable {
         override fun run() {
             if (!monitorActive) return
             try {
+                if (!prefs.getBoolean("headphones_enabled", false) ||
+                    prefs.getBoolean("enabled", false)
+                ) {
+                    syncMonitoringMode()
+                    return
+                }
+
                 val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                val phoneMode = prefs.getBoolean("enabled", false)
-                val headphoneMode = prefs.getBoolean("headphones_enabled", false)
-
-                if (!headphoneMode || phoneMode) {
+                if (!btConnected) {
+                    // Headphone mode remains active without headphones, at a low polling rate.
                     baseline = current
-                    btConnected = false
-                    setHeadphoneState(
-                        if (phoneMode) "Активен режим кнопок телефона"
-                        else "Режим наушников выключен"
-                    )
-                } else {
-                    val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                            it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                    setHeadphoneState("Bluetooth-наушники не обнаружены")
+                } else if (!restoring && current != baseline) {
+                    val previous = baseline
+                    val up = current > previous
+                    prefs.edit().putString(
+                        "last_input",
+                        "Наушники: громкость " + if (up) "вверх" else "вниз"
+                    ).apply()
+                    performScroll(up, "Наушники")
+
+                    // Preserve the established volume-restoration behavior.
+                    restoring = true
+                    try {
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
+                    } catch (e: Exception) {
+                        setHeadphoneState("Не удалось вернуть громкость: " + e.javaClass.simpleName)
                     }
-
-                    if (device == null) {
-                        baseline = current
-                        btConnected = false
-                        setHeadphoneState("Bluetooth-наушники не обнаружены")
-                    } else if (!btConnected) {
-                        // Take a fresh baseline whenever Bluetooth audio becomes available.
-                        baseline = current
-                        btConnected = true
-                        setHeadphoneState("Наушники подключены: " + device.productName)
-                    } else if (!restoring && current != baseline) {
-                        val previous = baseline
-                        val up = current > previous
-                        prefs.edit().putString(
-                            "last_input",
-                            "Наушники: громкость " + if (up) "вверх" else "вниз"
-                        ).apply()
-
-                        performScroll(up, "Наушники")
-
-                        // Restore the phone's media volume after translating the earbud gesture.
-                        restoring = true
+                    monitorHandler?.postDelayed({
+                        restoring = false
                         try {
-                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
+                            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
                         } catch (e: Exception) {
-                            setHeadphoneState("Не удалось вернуть громкость: " + e.javaClass.simpleName)
+                            Log.e("VolumeScroll", "Could not refresh volume baseline", e)
                         }
-                        val worker = monitorHandler
-                        worker?.postDelayed({
-                            restoring = false
-                            try {
-                                baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                            } catch (e: Exception) {
-                                Log.e("VolumeScroll", "Could not refresh volume baseline", e)
-                            }
-                        }, 140L)
-                    } else if (!restoring) {
-                        baseline = current
-                    }
+                    }, 140L)
+                } else if (!restoring) {
+                    baseline = current
                 }
             } catch (e: Exception) {
                 Log.e("VolumeScroll", "Audio monitor error", e)
                 setHeadphoneState("Ошибка мониторинга: " + e.javaClass.simpleName)
             } finally {
-                // Keep the monitor alive even if one polling cycle fails.
-                if (monitorActive) monitorHandler?.postDelayed(this, 40L)
+                if (monitorActive) {
+                    monitorHandler?.postDelayed(this, if (btConnected) 60L else 1000L)
+                }
             }
         }
     }
@@ -102,7 +102,6 @@ class VolumeAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         prefs.edit().putBoolean("service_connected", true).apply()
-
         serviceInfo = serviceInfo.apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
@@ -112,32 +111,115 @@ class VolumeAccessibilityService : AccessibilityService() {
 
         try {
             audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
             stopMonitor()
             val thread = HandlerThread("VolumeScrollAudioMonitor")
             thread.start()
             monitorThread = thread
             monitorHandler = Handler(thread.looper)
+            prefs.registerOnSharedPreferenceChangeListener(prefsListener)
             baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             btConnected = false
             restoring = false
-            monitorActive = true
-            setHeadphoneState("Мониторинг громкости запущен")
-            monitorHandler?.post(monitor)
+            monitorActive = false
+            monitorHandler?.post { syncMonitoringMode() }
         } catch (e: Exception) {
             Log.e("VolumeScroll", "Could not start audio monitor", e)
             setHeadphoneState("Ошибка запуска: " + e.javaClass.simpleName)
         }
     }
 
+    // Starts/stops the monitor immediately when the selected mode changes.
+    private fun syncMonitoringMode() {
+        val phoneMode = prefs.getBoolean("enabled", false)
+        val headphoneMode = prefs.getBoolean("headphones_enabled", false)
+        if (!headphoneMode || phoneMode) {
+            monitorActive = false
+            monitorHandler?.removeCallbacks(monitor)
+            if (audioCallbackRegistered) {
+                try {
+                    audio.unregisterAudioDeviceCallback(audioDeviceCallback)
+                } catch (e: Exception) {
+                    Log.w("VolumeScroll", "Could not unregister audio device callback", e)
+                }
+                audioCallbackRegistered = false
+            }
+            btConnected = false
+            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            setHeadphoneState(
+                if (phoneMode) "Активен режим кнопок телефона"
+                else "Режим наушников выключен"
+            )
+            return
+        }
+
+        if (!monitorActive) {
+            monitorActive = true
+            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            try {
+                audio.registerAudioDeviceCallback(audioDeviceCallback, monitorHandler)
+                audioCallbackRegistered = true
+            } catch (e: Exception) {
+                Log.e("VolumeScroll", "Could not register audio device callback", e)
+                setHeadphoneState("Ошибка отслеживания устройств: " + e.javaClass.simpleName)
+            }
+            refreshBluetoothConnection()
+            scheduleMonitor(0L)
+        }
+    }
+
+    // Scan device outputs only at startup and when Android reports a device change.
+    private fun refreshBluetoothConnection() {
+        if (!monitorActive) return
+        try {
+            val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+            }
+            val connected = device != null
+            if (connected != btConnected) {
+                btConnected = connected
+                baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            }
+            setHeadphoneState(
+                if (device != null) "Наушники подключены: " + device.productName
+                else "Bluetooth-наушники не обнаружены"
+            )
+            scheduleMonitor(if (connected) 0L else 1000L)
+        } catch (e: Exception) {
+            Log.e("VolumeScroll", "Could not refresh Bluetooth devices", e)
+            setHeadphoneState("Ошибка проверки устройств: " + e.javaClass.simpleName)
+            scheduleMonitor(1000L)
+        }
+    }
+
+    private fun scheduleMonitor(delayMs: Long) {
+        val worker = monitorHandler ?: return
+        if (!monitorActive) return
+        worker.removeCallbacks(monitor)
+        worker.postDelayed(monitor, delayMs)
+    }
+
     private fun stopMonitor() {
         monitorActive = false
         monitorHandler?.removeCallbacksAndMessages(null)
+        if (::audio.isInitialized && audioCallbackRegistered) {
+            try {
+                audio.unregisterAudioDeviceCallback(audioDeviceCallback)
+            } catch (e: Exception) {
+                Log.w("VolumeScroll", "Could not unregister audio device callback", e)
+            }
+        }
+        audioCallbackRegistered = false
         monitorThread?.quitSafely()
         monitorHandler = null
         monitorThread = null
     }
 
     override fun onDestroy() {
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         stopMonitor()
         prefs.edit().putBoolean("service_connected", false).apply()
         super.onDestroy()
@@ -146,12 +228,11 @@ class VolumeAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
-    // Phone volume keys remain independent and work only in phone-button mode.
+    // Phone volume keys remain unchanged and work only in phone-button mode.
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
             event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
         ) return false
-
         if (!prefs.getBoolean("enabled", false) ||
             prefs.getBoolean("headphones_enabled", false)
         ) return false
@@ -186,14 +267,12 @@ class VolumeAccessibilityService : AccessibilityService() {
             val gesture = GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(path, 0, 260))
                 .build()
-
             val accepted = dispatchGesture(
                 gesture,
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
                         prefs.edit().putString("last_gesture", "$source: свайп выполнен").apply()
                     }
-
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         prefs.edit().putString("last_gesture", "$source: Android отменил свайп").apply()
                     }
