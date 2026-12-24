@@ -27,6 +27,7 @@ class VolumeAccessibilityService : AccessibilityService() {
     private var baseline = 0
     private var btConnected = false
     private var restoring = false
+    private var pendingRestoreRunnable: Runnable? = null
     private var audioCallbackRegistered = false
     @Volatile private var monitorActive = false
 
@@ -77,14 +78,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                     } catch (e: Exception) {
                         setHeadphoneState("Не удалось вернуть громкость: " + e.javaClass.simpleName)
                     }
-                    monitorHandler?.postDelayed({
-                        restoring = false
-                        try {
-                            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                        } catch (e: Exception) {
-                            Log.e("VolumeScroll", "Could not refresh volume baseline", e)
-                        }
-                    }, 140L)
+                    scheduleRestoreCompletion()
                 } else if (!restoring) {
                     baseline = current
                 }
@@ -144,6 +138,7 @@ class VolumeAccessibilityService : AccessibilityService() {
                 }
                 audioCallbackRegistered = false
             }
+            cancelPendingRestore()
             btConnected = false
             baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             setHeadphoneState(
@@ -180,6 +175,9 @@ class VolumeAccessibilityService : AccessibilityService() {
             }
             val connected = device != null
             if (connected != btConnected) {
+                // A device transition invalidates any delayed baseline refresh from the
+                // previous connection state. The current system volume becomes the new baseline.
+                cancelPendingRestore()
                 btConnected = connected
                 baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             }
@@ -195,6 +193,37 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
     }
 
+    // Keep exactly one delayed completion task for a volume restoration.
+    private fun scheduleRestoreCompletion() {
+        val worker = monitorHandler ?: run {
+            restoring = false
+            pendingRestoreRunnable = null
+            return
+        }
+        pendingRestoreRunnable?.let { worker.removeCallbacks(it) }
+        val completion = object : Runnable {
+            override fun run() {
+                try {
+                    baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                } catch (e: Exception) {
+                    Log.e("VolumeScroll", "Could not refresh volume baseline", e)
+                    setHeadphoneState("Не удалось обновить уровень громкости")
+                } finally {
+                    restoring = false
+                    pendingRestoreRunnable = null
+                }
+            }
+        }
+        pendingRestoreRunnable = completion
+        worker.postDelayed(completion, 140L)
+    }
+
+    private fun cancelPendingRestore() {
+        pendingRestoreRunnable?.let { monitorHandler?.removeCallbacks(it) }
+        pendingRestoreRunnable = null
+        restoring = false
+    }
+
     private fun scheduleMonitor(delayMs: Long) {
         val worker = monitorHandler ?: return
         if (!monitorActive) return
@@ -204,6 +233,8 @@ class VolumeAccessibilityService : AccessibilityService() {
 
     private fun stopMonitor() {
         monitorActive = false
+        pendingRestoreRunnable = null
+        restoring = false
         monitorHandler?.removeCallbacksAndMessages(null)
         if (::audio.isInitialized && audioCallbackRegistered) {
             try {
