@@ -131,7 +131,7 @@ https://github.com/entorasgel/VolumeScroll/actions/runs/51532365273
 - Пользователь подтвердил тестирование версии на устройстве.
 - Этап закрыт; разрешён переход к v1.6.0.
 
-### v1.6.0 — настройки свайпа — реализация и CI-сборка подтверждены, публикация Release выполняется
+### v1.6.0 — настройки свайпа — опубликовано
 
 Реализовано в текущем подэтапе:
 - настройка длительности свайпа от 100 до 600 мс; значение по умолчанию — 260 мс;
@@ -141,7 +141,9 @@ https://github.com/entorasgel/VolumeScroll/actions/runs/51532365273
 - версия приложения `1.6.0`, `versionCode 17`;
 - существующие физические кнопки телефона, Bluetooth-мониторинг и взаимоисключение режимов не менялись.
 
-Проверка GitHub Actions run `51536749904`: Gradle build — success, APK artifact upload — success. Сборка создана из актуального кода; финальная публикация Release выполняется отдельным запуском.
+GitHub Actions run `51536953778`: Gradle build — success, APK artifact upload — success, публикация GitHub Release — success. Release `v1.6.0` опубликован: https://github.com/entorasgel/VolumeScroll/releases/tag/v1.6.0
+
+APK asset `VolumeScroll-v1.6.0.apk` проверен; размер — 840 847 байт. Ссылка: https://github.com/entorasgel/VolumeScroll/releases/download/v1.6.0/VolumeScroll-v1.6.0.apk
 
 Следующие функции оставить отдельными подэтапами 1.6.x:
 - исключения приложений через Accessibility API;
