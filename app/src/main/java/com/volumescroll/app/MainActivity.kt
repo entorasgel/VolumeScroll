@@ -255,7 +255,7 @@ class MainActivity : Activity() {
         val reverseSwitch = Switch(this).apply {
             text = "Обратное направление"
             textSize = 14f
-            setTextColor(text)
+            setTextColor(this@MainActivity.text)
             isChecked = prefs.getBoolean("reverse_direction", false)
             thumbTintList = ColorStateList.valueOf(accent)
             trackTintList = ColorStateList.valueOf(muted)
