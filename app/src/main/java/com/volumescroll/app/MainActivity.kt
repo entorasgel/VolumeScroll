@@ -130,8 +130,11 @@ class MainActivity : Activity() {
         statusCopy.addView(statusDetail)
         statusRow.addView(statusDot)
         statusRow.addView(statusCopy)
-        controlCard.addView(statusRow)
         page.addView(controlCard)
+        page.addView(space(12))
+        val statusCard = card()
+        statusCard.addView(statusRow)
+        page.addView(statusCard)
         page.addView(space(14))
 
         val headphoneCard = card()
@@ -263,6 +266,27 @@ class MainActivity : Activity() {
             }
         }
         settingsCard.addView(reverseSwitch)
+        settingsCard.addView(space(12))
+        val resetButton = TextView(this).apply {
+            text = "Вернуть значения по умолчанию"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+            background = rounded(surfaceAlt, 11)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setOnClickListener {
+                prefs.edit()
+                    .putInt("swipe_duration_ms", 260)
+                    .putInt("swipe_length_percent", 44)
+                    .putBoolean("reverse_direction", false)
+                    .apply()
+                durationSeek.progress = 160
+                lengthSeek.progress = 24
+                reverseSwitch.isChecked = false
+            }
+        }
+        settingsCard.addView(resetButton)
         page.addView(settingsCard)
         page.addView(space(18))
 
@@ -295,7 +319,7 @@ class MainActivity : Activity() {
         themeCard.addView(themeRow)
         page.addView(themeCard)
         page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия 1.6.0", 11f, muted).apply { gravity = Gravity.CENTER })
+        page.addView(label("Volume Scroll  •  версия 1.6.1", 11f, muted).apply { gravity = Gravity.CENTER })
         setContentView(scroll)
 
         toggle.setOnCheckedChangeListener { _, checked ->
