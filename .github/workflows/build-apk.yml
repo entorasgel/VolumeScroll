@@ -1,5 +1,6 @@
 name: Build Android APK
 # Release trigger: Publish 1.5.0 Release
+# UX release includes guided setup and live status refresh.
 on:
   push:
     branches: [ main ]
