@@ -12,505 +12,346 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Switch
-import android.widget.TextView
+import android.widget.*
 
 class MainActivity : Activity() {
-    private lateinit var toggle: Switch
-    private lateinit var headphoneToggle: Switch
-    private lateinit var statusTitle: TextView
-    private lateinit var statusDetail: TextView
-    private lateinit var statusDot: View
-    private lateinit var diagnosticText: TextView
-    private lateinit var themeButtons: List<TextView>
     private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
-    private val themeMode: String get() = prefs.getString("theme_mode", "system") ?: "system"
-
-    private var bg = 0xFF000000.toInt()
-    private var surface = 0xFF0B0B0B.toInt()
-    private var surfaceAlt = 0xFF151515.toInt()
-    private var text = 0xFFF4F6FA.toInt()
-    private var muted = 0xFFA8B3C2.toInt()
-    private var accent = 0xFF8BFFDB.toInt()
-    private var stroke = 0xFF292929.toInt()
+    private var tab = 0
+    private var bg = 0
+    private var surface = 0
+    private var alt = 0
+    private var ink = 0
+    private var muted = 0
+    private var accent = 0
+    private var border = 0
+    private lateinit var root: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applySavedTheme()
         super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(18), dp(22), dp(26))
-            setBackgroundColor(bg)
-        }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(bg)
-            addView(page)
-        }
-
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val brandMark = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher_foreground)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-        }
-        val brandText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            addView(label("VOLUME", 11f, accent, true, 1.8f))
-            addView(label("SCROLL", 19f, text, true))
-        }
-        top.addView(brandMark)
-        top.addView(brandText)
-        page.addView(top)
-        page.addView(space(26))
-
-        page.addView(label("Прокрутка\nбез касаний.", 31f, text, true))
-        page.addView(space(9))
-        page.addView(label("Выбери удобный способ управления лентой: кнопками телефона или сенсорной панелью наушников.", 15f, muted))
-        page.addView(space(24))
-
-        val controlCard = card()
-        controlCard.addView(rowOf(
-            label("УПРАВЛЕНИЕ", 11f, muted, true, 1.2f),
-            label("ВЫБОР РЕЖИМА", 11f, muted, true)
-        ))
-        controlCard.addView(space(18))
-        val toggleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val toggleCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        toggleCopy.addView(label("Volume Scroll", 20f, text, true))
-        toggleCopy.addView(space(4))
-        toggleCopy.addView(label("Включить прокрутку", 13f, muted))
-        toggle = Switch(this).apply {
-            text = ""
-            textSize = 15f
-            buttonTintList = ColorStateList.valueOf(accent)
-            thumbTintList = ColorStateList.valueOf(accent)
-            trackTintList = ColorStateList.valueOf(if (isChecked) accent else muted)
-        }
-        toggleRow.addView(toggleCopy)
-        toggleRow.addView(toggle)
-        controlCard.addView(toggleRow)
-        controlCard.addView(space(16))
-        val statusRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(surfaceAlt, 12)
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-        }
-        statusDot = View(this).apply {
-            background = rounded(0xFFFFB45C.toInt(), 50)
-            layoutParams = LinearLayout.LayoutParams(dp(8), dp(8))
-        }
-        val statusCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        statusTitle = label("Проверяем службу…", 13f, text, true)
-        statusDetail = label("Состояние специальных возможностей", 11f, muted)
-        statusCopy.addView(statusTitle)
-        statusCopy.addView(space(3))
-        statusCopy.addView(statusDetail)
-        statusRow.addView(statusDot)
-        statusRow.addView(statusCopy)
-        page.addView(controlCard)
-        page.addView(space(12))
-        val statusCard = card()
-        statusCard.addView(statusRow)
-        page.addView(statusCard)
-        page.addView(space(14))
-
-        val headphoneCard = card()
-        headphoneCard.addView(label("УПРАВЛЕНИЕ С НАУШНИКОВ", 11f, muted, true, 1.2f))
-        headphoneCard.addView(space(13))
-        val headphoneRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val headphoneCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        headphoneCopy.addView(label("Bluetooth-наушники", 17f, text, true))
-        headphoneCopy.addView(space(4))
-        headphoneCopy.addView(label("Преобразовывать изменение громкости в свайп", 12f, muted))
-        headphoneToggle = Switch(this).apply {
-            text = ""
-            buttonTintList = ColorStateList.valueOf(accent)
-            thumbTintList = ColorStateList.valueOf(accent)
-        }
-        headphoneRow.addView(headphoneCopy)
-        headphoneRow.addView(headphoneToggle)
-        headphoneCard.addView(headphoneRow)
-        headphoneCard.addView(space(9))
-        headphoneCard.addView(label("Для Bluetooth-наушников важно, чтобы изменение громкости передавалось на телефон. Приложение преобразует его в свайп и возвращает прежний уровень громкости.", 11f, muted))
-        page.addView(headphoneCard)
-        page.addView(space(14))
-
-        val diagnosticCard = card()
-        diagnosticCard.addView(label("ДИАГНОСТИКА", 11f, muted, true, 1.2f))
-        diagnosticCard.addView(space(10))
-        diagnosticText = label("Диагностика появится после проверки", 11f, muted)
-        diagnosticCard.addView(diagnosticText)
-        diagnosticCard.addView(space(12))
-        val refreshButton = TextView(this).apply {
-            text = "Обновить состояние"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(accent)
-            background = rounded(surfaceAlt, 11)
-            setPadding(dp(14), dp(11), dp(14), dp(11))
-            setOnClickListener { updateStatus() }
-        }
-        diagnosticCard.addView(refreshButton)
-        page.addView(diagnosticCard)
-        page.addView(space(18))
-
-        val setupCard = card()
-        setupCard.addView(label("ПОДКЛЮЧЕНИЕ", 11f, muted, true, 1.2f))
-        setupCard.addView(space(12))
-        setupCard.addView(label("Три шага до начала работы", 15f, text, true))
-        setupCard.addView(space(12))
-        setupCard.addView(label("01  Разреши службу Volume Scroll в специальных возможностях.", 13f, text))
-        setupCard.addView(space(8))
-        setupCard.addView(label("02  Вернись сюда — приложение автоматически обновит статус службы.", 13f, muted))
-        setupCard.addView(space(8))
-        setupCard.addView(label("03  Включи один из режимов управления выше.", 13f, muted))
-        setupCard.addView(space(15))
-        val settingsButton = TextView(this).apply {
-            text = "Шаг 1 · Открыть специальные возможности  →"
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(bg)
-            background = rounded(accent, 13)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-        setupCard.addView(settingsButton)
-        page.addView(setupCard)
-        page.addView(space(22))
-
-        val exclusionsCard = card()
-        exclusionsCard.addView(label("ПРАВИЛА ПРИЛОЖЕНИЙ", 11f, muted, true, 1.2f))
-        exclusionsCard.addView(space(8))
-        exclusionsCard.addView(label("Настрой, в каких приложениях VolumeScroll должен выполнять прокрутку.", 12f, muted))
-        exclusionsCard.addView(space(12))
-        val exclusionsButton = TextView(this).apply {
-            text = "Настроить правила приложений  →"
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(bg)
-            background = rounded(accent, 13)
-            setPadding(dp(16), dp(13), dp(16), dp(13))
-            setOnClickListener { startActivity(Intent(this@MainActivity, ExcludedAppsActivity::class.java)) }
-        }
-        exclusionsCard.addView(exclusionsButton)
-        page.addView(exclusionsCard)
-        page.addView(space(14))
-
-        val settingsCard = card()
-        settingsCard.addView(label("НАСТРОЙКИ СВАЙПА", 11f, muted, true, 1.2f))
-        settingsCard.addView(space(14))
-
-        val durationValue = label("", 13f, accent, true)
-        settingsCard.addView(rowOf(label("Скорость свайпа", 14f, text, true), durationValue))
-        settingsCard.addView(space(5))
-        settingsCard.addView(label("Меньше значение — быстрее жест", 11f, muted))
-        val durationSeek = SeekBar(this).apply {
-            max = 500
-            progress = (prefs.getInt("swipe_duration_ms", 260) - 100).coerceIn(0, 500)
-        }
-        durationValue.text = "${100 + durationSeek.progress} мс"
-        durationSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val value = 100 + progress
-                durationValue.text = "$value мс"
-                if (fromUser) prefs.edit().putInt("swipe_duration_ms", value).apply()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-        settingsCard.addView(durationSeek)
-        settingsCard.addView(space(12))
-
-        val lengthValue = label("", 13f, accent, true)
-        settingsCard.addView(rowOf(label("Длина жеста", 14f, text, true), lengthValue))
-        settingsCard.addView(space(5))
-        settingsCard.addView(label("Доля высоты экрана, которую проходит свайп", 11f, muted))
-        val lengthSeek = SeekBar(this).apply {
-            max = 50
-            progress = (prefs.getInt("swipe_length_percent", 44) - 20).coerceIn(0, 50)
-        }
-        lengthValue.text = "${20 + lengthSeek.progress}% высоты экрана"
-        lengthSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val value = 20 + progress
-                lengthValue.text = "$value% высоты экрана"
-                if (fromUser) prefs.edit().putInt("swipe_length_percent", value).apply()
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-        })
-        settingsCard.addView(lengthSeek)
-        settingsCard.addView(space(10))
-
-        val reverseSwitch = Switch(this).apply {
-            text = "Обратное направление"
-            textSize = 14f
-            isChecked = prefs.getBoolean("reverse_direction", false)
-            thumbTintList = ColorStateList.valueOf(accent)
-            trackTintList = ColorStateList.valueOf(muted)
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("reverse_direction", checked).apply()
-            }
-        }
-        settingsCard.addView(reverseSwitch)
-        settingsCard.addView(space(12))
-        val resetButton = TextView(this).apply {
-            text = "Вернуть значения по умолчанию"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(accent)
-            background = rounded(surfaceAlt, 11)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            setOnClickListener {
-                prefs.edit()
-                    .putInt("swipe_duration_ms", 260)
-                    .putInt("swipe_length_percent", 44)
-                    .putBoolean("reverse_direction", false)
-                    .apply()
-                durationSeek.progress = 160
-                lengthSeek.progress = 24
-                reverseSwitch.isChecked = false
-            }
-        }
-        settingsCard.addView(resetButton)
-        page.addView(settingsCard)
-        page.addView(space(18))
-
-        page.addView(label("КАК ЭТО РАБОТАЕТ", 11f, muted, true, 1.2f))
-        page.addView(space(10))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(actionCard("＋", "Громкость +", "Свайп вверх"), LinearLayout.LayoutParams(0, -2, 1f))
-        val spacer = View(this)
-        actions.addView(spacer, LinearLayout.LayoutParams(dp(10), 1))
-        actions.addView(actionCard("－", "Громкость −", "Свайп вниз"), LinearLayout.LayoutParams(0, -2, 1f))
-        page.addView(actions)
-        page.addView(space(24))
-
-        val themeCard = card()
-        themeCard.addView(label("ВНЕШНИЙ ВИД", 11f, muted, true, 1.2f))
-        themeCard.addView(space(12))
-        themeCard.addView(label("Тема приложения", 15f, text, true))
-        themeCard.addView(space(11))
-        val themeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = rounded(surfaceAlt, 13)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        themeButtons = listOf(
-            themeButton("Системная", "system"),
-            themeButton("Светлая", "light"),
-            themeButton("Тёмная", "dark")
-        )
-        themeButtons.forEach { themeRow.addView(it, LinearLayout.LayoutParams(0, dp(40), 1f)) }
-        themeCard.addView(themeRow)
-        page.addView(themeCard)
-        page.addView(space(20))
-        page.addView(label("Volume Scroll  •  версия ${BuildConfig.VERSION_NAME}", 11f, muted).apply { gravity = Gravity.CENTER })
-        setContentView(scroll)
-
-        toggle.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("enabled", checked).putBoolean("headphones_enabled", false).apply()
-            updateStatus()
-        }
-        headphoneToggle.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("headphones_enabled", checked).putBoolean("enabled", false).apply()
-            updateStatus()
-        }
-        if (prefs.getBoolean("enabled", false) && prefs.getBoolean("headphones_enabled", false)) {
-            prefs.edit().putBoolean("headphones_enabled", false).apply()
-        }
-        updateStatus()
-        updateThemeButtons()
+        tab = savedInstanceState?.getInt("tab") ?: 0
+        render()
     }
 
-    private fun applySavedTheme() {
-        val dark = when (themeMode) {
-            "dark" -> true
-            "light" -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
-        if (dark) {
-            setTheme(R.style.AppTheme)
-            bg = 0xFF000000.toInt(); surface = 0xFF0B0B0B.toInt(); surfaceAlt = 0xFF151515.toInt()
-            text = 0xFFF7F9FC.toInt(); muted = 0xFFA8B3C2.toInt(); accent = 0xFF8BFFDB.toInt(); stroke = 0xFF292929.toInt()
-        } else {
-            setTheme(R.style.AppTheme_Light)
-            bg = 0xFFF4F6F8.toInt(); surface = 0xFFFFFFFF.toInt(); surfaceAlt = 0xFFEEF1F4.toInt()
-            text = 0xFF17212B.toInt(); muted = 0xFF667382.toInt(); accent = 0xFF087F68.toInt(); stroke = 0xFFDCE2E8.toInt()
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("tab", tab)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {
         super.onResume()
-        if (::toggle.isInitialized) updateStatus()
+        if (::root.isInitialized) render()
     }
 
-    private fun updateStatus() {
-        val serviceEnabled = isAccessibilityServiceEnabled()
-        val active = prefs.getBoolean("enabled", false)
-        val headphonesActive = prefs.getBoolean("headphones_enabled", false)
-        statusTitle.text = when {
-            !serviceEnabled -> "Требуется настройка службы"
-            active || headphonesActive -> "Прокрутка активна"
-            else -> "Приложение готово к работе"
+    private fun palette() {
+        val dark = when (prefs.getString("theme_mode", "dark")) {
+            "dark" -> true
+            "light" -> false
+            else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
-        val headphoneState = prefs.getString("headphone_state", "") ?: ""
-        val bluetoothSummary = when {
-            !headphonesActive -> ""
-            headphoneState.contains("подключены", ignoreCase = true) -> " · Bluetooth подключён"
-            else -> " · ожидание наушников"
+        if (dark) {
+            bg = 0xFF050505.toInt(); surface = 0xFF131414.toInt(); alt = 0xFF242626.toInt()
+            ink = 0xFFF4F6F5.toInt(); muted = 0xFFADB5B4.toInt(); accent = 0xFF58E1C5.toInt(); border = 0xFF303434.toInt()
+        } else {
+            bg = 0xFFF2F5F4.toInt(); surface = 0xFFFFFFFF.toInt(); alt = 0xFFE5ECE9.toInt()
+            ink = 0xFF142522.toInt(); muted = 0xFF536660.toInt(); accent = 0xFF007D68.toInt(); border = 0xFFD4DFDB.toInt()
         }
-        statusDetail.text = when {
-            !serviceEnabled -> "Шаг 1: активируй службу в специальных возможностях"
-            active -> "Управление кнопками телефона включено"
-            headphonesActive -> "Управление с наушников включено$bluetoothSummary"
-            else -> "Служба готова · выбери способ управления"
-        }
-        statusDot.background = rounded(
-            when { !serviceEnabled -> 0xFFFFB45C.toInt(); active || headphonesActive -> accent; else -> muted }, 50
-        )
-        if (::diagnosticText.isInitialized) {
-            val running = prefs.getBoolean("service_connected", false)
-            val input = prefs.getString("last_input", "Нажатий ещё не было") ?: "Нажатий ещё не было"
-            val gesture = prefs.getString("last_gesture", "Свайп ещё не отправлялся") ?: "Свайп ещё не отправлялся"
-            val headphones = prefs.getString("headphone_state", "Проверка Bluetooth ещё не выполнялась") ?: "Проверка Bluetooth ещё не выполнялась"
-            diagnosticText.text = "Диагностика: служба " + (if (running) "запущена" else "не запущена") +
-                "\nРежим кнопок: " + (if (active) "включён" else "выключен") +
-                "\nРежим наушников: " + (if (headphonesActive) "включён" else "выключен") +
-                "\nПоследнее действие: $input" +
-                "\nРезультат жеста: $gesture" +
-                "\nНаушники: $headphones"
-        }
-        toggle.setOnCheckedChangeListener(null)
-        toggle.isEnabled = serviceEnabled
-        toggle.isChecked = serviceEnabled && active
-        toggle.thumbTintList = ColorStateList.valueOf(if (active) accent else muted)
-        toggle.trackTintList = ColorStateList.valueOf(if (active) accent else muted)
-        toggle.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("enabled", checked).putBoolean("headphones_enabled", false).apply()
-            updateStatus()
-        }
-        if (::headphoneToggle.isInitialized) {
-            headphoneToggle.setOnCheckedChangeListener(null)
-            headphoneToggle.isEnabled = serviceEnabled
-            headphoneToggle.isChecked = serviceEnabled && headphonesActive
-            headphoneToggle.thumbTintList = ColorStateList.valueOf(if (headphonesActive) accent else muted)
-            headphoneToggle.trackTintList = ColorStateList.valueOf(if (headphonesActive) accent else muted)
-            headphoneToggle.setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("headphones_enabled", checked).putBoolean("enabled", false).apply()
-                updateStatus()
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+    }
+
+    private fun render() {
+        palette()
+        root = column().apply {
+            setBackgroundColor(bg)
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                }
+                insets
             }
         }
-        if (!serviceEnabled && active) prefs.edit().putBoolean("enabled", false).apply()
-        if (!serviceEnabled && headphonesActive) prefs.edit().putBoolean("headphones_enabled", false).apply()
+        val page = column().apply { setPadding(d(16), d(14), d(16), d(20)) }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        when (tab) {
+            0 -> home(page)
+            1 -> statistics(page)
+            else -> about(page)
+        }
+        val nav = row().apply {
+            setBackgroundColor(surface)
+            setPadding(d(8), d(8), d(8), d(8))
+        }
+        listOf("home" to "Главная", "stats" to "Статистика", "info" to "О приложении").forEachIndexed { index, item ->
+            val itemView = column().apply {
+                gravity = Gravity.CENTER
+                setPadding(d(2), d(5), d(2), d(5))
+                addView(Glyph(this@MainActivity, item.first, if (tab == index) accent else muted), LinearLayout.LayoutParams(d(26), d(26)))
+                gap(this, 4)
+                addView(label(item.second, 13f, if (tab == index) accent else muted, tab == index).apply { gravity = Gravity.CENTER })
+                setOnClickListener { tab = index; render() }
+            }
+            nav.addView(itemView, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(nav)
+        setContentView(root)
     }
 
-    private fun isAccessibilityServiceEnabled(): Boolean {
+    private fun icon(kind: String, color: Int = ink, size: Int = 24) =
+        Glyph(this, kind, color).apply { layoutParams = LinearLayout.LayoutParams(d(size), d(size)) }
+
+    private fun home(page: LinearLayout) {
+        val header = row()
+        header.addView(icon("brand", accent, 42))
+        gap(header, 12, true)
+        header.addView(column().apply {
+            addView(label("VOLUMESCROLL", 23f, ink, true))
+            addView(label("v${BuildConfig.VERSION_NAME}", 15f, muted))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(icon("settings", ink, 28).apply {
+            contentDescription = "Настройки"
+            setOnClickListener { tab = 2; render() }
+        })
+        page.addView(header); gap(page, 18)
+        val service = serviceEnabled() && VolumeAccessibilityService.connected()
+        val phone = prefs.getBoolean("enabled", false)
+        val headphones = prefs.getBoolean("headphones_enabled", false)
+        val active = service && (phone || headphones)
+        val status = card()
+        val statusRow = row()
+        statusRow.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = shape(if (active) accent else alt, if (active) accent else border)
+            addView(icon(if (active) "check" else "info", if (active) bg else muted, 24))
+        }, LinearLayout.LayoutParams(d(42), d(42)))
+        gap(statusRow, 14, true)
+        statusRow.addView(column().apply {
+            addView(label(if (active) "Служба активна" else if (service) "Служба подключена" else "Настройка службы", 17f, ink, true))
+            addView(label(if (active) "Режим прокрутки включён" else if (service) "Выбери режим управления" else "Открой специальные возможности", 14f, muted))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        gap(statusRow, 8, true)
+        statusRow.addView(PillSwitch(this, active, accent, alt).apply {
+            contentDescription = "Включить прокрутку"
+            setOnClickListener {
+                if (!service) startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                else {
+                    prefs.edit().putBoolean("enabled", !active && !headphones)
+                        .putBoolean("headphones_enabled", !active && headphones).apply()
+                    render()
+                }
+            }
+        }, LinearLayout.LayoutParams(d(50), d(30)))
+        status.addView(statusRow)
+        if (!service) status.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        page.addView(status); gap(page, 18)
+        val modeHeading = row()
+        modeHeading.addView(icon("sliders", ink, 25)); gap(modeHeading, 12, true)
+        modeHeading.addView(label("Режим управления", 19f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        modeHeading.addView(icon("info", muted, 22).apply {
+            contentDescription = "О режимах"
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Режим управления")
+                    .setMessage("Выбери кнопки телефона или совместимые наушники. Одновременно работает один режим.")
+                    .setPositiveButton("Понятно", null).show()
+            }
+        })
+        page.addView(modeHeading); gap(page, 10)
+        val modes = row()
+        modes.addView(modeCard("phone", "Кнопки телефона", "Прокрутка с кнопок телефона", phone) { selectMode(false) }, LinearLayout.LayoutParams(0, -2, 1f))
+        gap(modes, 9, true)
+        modes.addView(modeCard("headphones", "Наушники", "Прокрутка с наушников", headphones) { selectMode(true) }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(modes); gap(page, 16)
+        val settings = card()
+        val heading = row()
+        heading.addView(icon("sliders", accent, 22)); gap(heading, 10, true)
+        heading.addView(label("Настройки свайпа", 18f, ink, true))
+        settings.addView(heading); gap(settings, 12)
+        slider(settings, "Длительность свайпа", "swipe_duration_ms", 260, 100, 600, " мс")
+        gap(settings, 10)
+        slider(settings, "Длина свайпа", "swipe_length_percent", 44, 20, 70, "%")
+        gap(settings, 8)
+        settingToggle(settings, "reverse", "Направление: обратное", "Направление: обычное", "reverse_direction", false)
+        settingToggle(settings, "sliders", "Анимация следа свайпа", "Анимация следа свайпа", "swipe_animation_enabled", true)
+        gap(settings, 10)
+        settings.addView(button("⟳   Сбросить настройки") {
+            prefs.edit().putInt("swipe_duration_ms", 260).putInt("swipe_length_percent", 44)
+                .putBoolean("reverse_direction", false).putBoolean("swipe_animation_enabled", true).apply()
+            render()
+        })
+        page.addView(settings); gap(page, 16)
+        val rules = card()
+        val rulesRow = row()
+        rulesRow.addView(icon("grid", accent, 30)); gap(rulesRow, 12, true)
+        rulesRow.addView(column().apply {
+            addView(label("Правила приложений", 17f, ink, true))
+            addView(label("Управляй работой VolumeScroll в выбранных приложениях", 14f, muted))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        rulesRow.addView(icon("chevron", ink, 19))
+        rules.addView(rulesRow)
+        rules.setOnClickListener { startActivity(Intent(this, ExcludedAppsActivity::class.java)) }
+        page.addView(rules)
+    }
+    private fun settingToggle(parent: LinearLayout, symbol: String, on: String, off: String, key: String, default: Boolean) {
+        val row = row().apply { setPadding(0, d(7), 0, d(7)) }
+        val checked = prefs.getBoolean(key, default)
+        row.addView(icon(symbol, muted, 22)); gap(row, 10, true)
+        val caption = label(if (checked) on else off, 15f, ink)
+        row.addView(caption, LinearLayout.LayoutParams(0, -2, 1f))
+        val pill = PillSwitch(this, checked, accent, alt)
+        row.addView(pill, LinearLayout.LayoutParams(d(42), d(24)))
+        row.setOnClickListener {
+            val next = !pill.checked
+            pill.checked = next
+            caption.text = if (next) on else off
+            prefs.edit().putBoolean(key, next).apply()
+        }
+        parent.addView(row)
+    }
+    private fun selectMode(headphones: Boolean) {
+        if (!serviceEnabled()) {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
+        prefs.edit().putBoolean("enabled", !headphones).putBoolean("headphones_enabled", headphones).apply()
+        render()
+    }
+
+    private fun modeCard(symbol: String, title: String, description: String, selected: Boolean, action: () -> Unit) =
+        card().apply {
+            background = shape(surface, if (selected) accent else border, if (selected) 2 else 1)
+            minimumHeight = d(140)
+            val top = row()
+            top.addView(icon(symbol, if (selected) accent else ink, 25))
+            top.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            top.addView(icon(if (selected) "selected" else "circle", if (selected) accent else muted, 22))
+            addView(top)
+            gap(this, 10)
+            addView(label(title, 16f, ink, true))
+            gap(this, 3)
+            addView(label(description, 13f, muted))
+            setOnClickListener { action() }
+        }
+    private fun slider(parent: LinearLayout, title: String, key: String, default: Int, min: Int, max: Int, unit: String) {
+        val value = prefs.getInt(key, default).coerceIn(min, max)
+        val row = row()
+        row.addView(icon(if (key == "swipe_duration_ms") "clock" else "length", muted, 22))
+        gap(row, 10, true)
+        row.addView(label(title, 15f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val caption = label("$value$unit", 14f, ink, true).apply {
+            background = shape(alt, border)
+            setPadding(d(10), d(5), d(10), d(5))
+        }
+        row.addView(caption)
+        parent.addView(row)
+        parent.addView(SeekBar(this).apply {
+            maxProgressTintList()
+            this.max = max - min
+            progress = value - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    caption.text = "${min + progress}$unit"
+                    if (fromUser) prefs.edit().putInt(key, min + progress).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        })
+    }
+    private fun SeekBar.maxProgressTintList() {
+        progressTintList = ColorStateList.valueOf(accent)
+        thumbTintList = ColorStateList.valueOf(accent)
+    }
+
+    private fun statistics(page: LinearLayout) {
+        page.addView(label("Статистика", 26f, ink, true)); gap(page, 16)
+        val details = card()
+        details.addView(label("Диагностика", 18f, ink, true)); gap(details, 10)
+        details.addView(label("Специальные возможности: " + if (serviceEnabled()) "включены" else "выключены", 14f, muted))
+        details.addView(label("Служба: " + if (VolumeAccessibilityService.connected()) "подключена" else "нет связи", 14f, muted))
+        details.addView(label("Режим: " + when {
+            prefs.getBoolean("enabled", false) -> "кнопки телефона"
+            prefs.getBoolean("headphones_enabled", false) -> "наушники"
+            else -> "выключен"
+        }, 14f, muted))
+        gap(details, 12)
+        details.addView(label("Последнее действие: " + prefs.getString("last_input", "Ещё не было"), 14f, ink))
+        details.addView(label("Результат жеста: " + prefs.getString("last_gesture", "Ещё не было"), 14f, ink))
+        if (serviceEnabled() && VolumeAccessibilityService.connected()) {
+            details.addView(label(VolumeAccessibilityService.status(), 14f, ink))
+            gap(details, 10)
+            details.addView(button("Восстановить работу") {
+                VolumeAccessibilityService.recover()
+                details.postDelayed({ if (!isFinishing && !isDestroyed) render() }, 350)
+            })
+        } else {
+            details.addView(label(if (serviceEnabled()) "Android пока не подключил службу. Проверь её в настройках." else "Включи службу Volume Scroll Test в специальных возможностях.", 14f, ink))
+            details.addView(button("Специальные возможности") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        }
+        gap(details, 12)
+        details.addView(button("Обновить состояние") { render() })
+        gap(details, 12)
+        details.addView(label("Журнал сеанса", 17f, ink, true))
+        details.addView(label("KeyEvent — кнопка. STREAM_MUSIC — уже изменённая громкость. Источник изменения Android не сообщает.", 13f, muted))
+        gap(details, 8)
+        details.addView(label(VolumeAccessibilityService.journal().ifEmpty { "Нет событий" }, 14f, ink))
+        page.addView(details)
+    }
+
+    private fun about(page: LinearLayout) {
+        page.addView(label("О приложении", 26f, ink, true)); gap(page, 16)
+        val info = card()
+        info.addView(label("VolumeScroll", 20f, ink, true))
+        info.addView(label("Версия ${BuildConfig.VERSION_NAME}", 14f, muted))
+        info.addView(label("Прокрутка с помощью кнопок громкости и совместимых наушников.", 14f, muted))
+        page.addView(info); gap(page, 16)
+        val theme = card()
+        theme.addView(label("Тема приложения", 18f, ink, true)); gap(theme, 10)
+        listOf("Системная" to "system", "Светлая" to "light", "Тёмная" to "dark").forEach { (name, value) ->
+            theme.addView(button(name + if (prefs.getString("theme_mode", "dark") == value) " ✓" else "") {
+                prefs.edit().putString("theme_mode", value).apply(); render()
+            })
+            gap(theme, 6)
+        }
+        page.addView(theme); gap(page, 12)
+        page.addView(button("Настроить специальные возможности") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+    }
+
+    private fun serviceEnabled(): Boolean {
         val expected = ComponentName(this, VolumeAccessibilityService::class.java)
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        return enabled.split(':').any {
-            val component = ComponentName.unflattenFromString(it)
-            component?.packageName == expected.packageName && component.className == expected.className
-        }
+        return Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            .split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(17), dp(17), dp(17), dp(17))
-        background = rounded(surface, 19, stroke)
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun card() = column().apply {
+        background = shape(surface, border)
+        setPadding(d(14), d(14), d(14), d(14))
     }
-
-    private fun actionCard(symbol: String, title: String, subtitle: String): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(14), dp(10), dp(14))
-        background = rounded(surface, 17, stroke)
-        addView(label(symbol, 25f, accent, true))
-        addView(space(8))
-        addView(label(title, 14f, text, true))
-        addView(space(3))
-        addView(label(subtitle, 12f, muted))
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value; textSize = size; setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
     }
-
-    private fun themeButton(caption: String, mode: String): TextView = TextView(this).apply {
-        text = caption
-        textSize = 12f
-        gravity = Gravity.CENTER
-        setOnClickListener {
-            if (themeMode != mode) {
-                prefs.edit().putString("theme_mode", mode).apply()
-                recreate()
-            }
-        }
+    private fun button(caption: String, action: () -> Unit) = label(caption, 14f, accent, true).apply {
+        gravity = Gravity.CENTER; background = shape(alt, border)
+        setPadding(d(10), d(11), d(10), d(11)); setOnClickListener { action() }
     }
-
-    private fun updateThemeButtons() {
-        themeButtons.forEachIndexed { index, button ->
-            val mode = listOf("system", "light", "dark")[index]
-            val selected = themeMode == mode
-            button.setTextColor(if (selected) bg else muted)
-            button.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            button.background = if (selected) rounded(accent, 10) else rounded(surfaceAlt, 10)
-        }
+    private fun shape(color: Int, line: Int, width: Int = 1) = GradientDrawable().apply {
+        setColor(color); cornerRadius = d(17).toFloat(); setStroke(d(width), line)
     }
-
-    private fun rowOf(left: View, right: View) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(left, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(right)
+    private fun gap(parent: LinearLayout, size: Int, horizontal: Boolean = false) {
+        parent.addView(View(this), LinearLayout.LayoutParams(if (horizontal) d(size) else 1, if (horizontal) 1 else d(size)))
     }
-
-    private fun label(value: String, size: Float, color: Int, bold: Boolean = false, spacing: Float = 0f) =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = spacing / 100f
-        }
-
-    private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
-    }
-
-    private fun rounded(color: Int, radius: Int, border: Int? = null) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-        if (border != null) setStroke(dp(1), border)
-    }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun d(n: Int) = (n * resources.displayMetrics.density).toInt()
 }
+
+
+
+
+
+
+
+

@@ -17,251 +17,232 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 class VolumeAccessibilityService : AccessibilityService() {
-    private lateinit var audio: AudioManager
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var monitorThread: HandlerThread? = null
-    private var monitorHandler: Handler? = null
+    companion object {
+        private var live: VolumeAccessibilityService? = null
+        private val history = java.util.ArrayDeque<String>()
+
+        @Synchronized private fun note(message: String) {
+            val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+            if (history.size >= 24) history.removeLast()
+            history.addFirst("$stamp  $message")
+        }
+        @Synchronized fun journal() = history.joinToString("\n")
+        fun connected() = live?.let { runCatching { it.serviceInfo != null }.getOrDefault(false) } == true
+        fun recover() {
+            if (connected()) live?.reset("Ручное восстановление")
+        }
+        fun status(): String {
+            val w = live?.worker ?: return "Монитор выключен"
+            return if (w.stale()) "Монитор не отвечает" else w.status
+        }
+    }
+
     private val prefs by lazy { getSharedPreferences("volume_scroll", Context.MODE_PRIVATE) }
-
-    // Monitor state is confined to VolumeScrollAudioMonitor.
-    private var baseline = 0
-    private var btConnected = false
-    private var restoring = false
-    private var pendingRestoreRunnable: Runnable? = null
-    private var audioCallbackRegistered = false
-    @Volatile private var monitorActive = false
+    private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var activePackageName: String? = null
-
+    @Volatile private var worker: AudioWorker? = null
+    private var retired: AudioWorker? = null
+    private fun wanted() = prefs.getBoolean("headphones_enabled", false) && !prefs.getBoolean("enabled", false)
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "enabled" || key == "headphones_enabled" || key == "app_scope_mode" || key == "app_rule_packages" || key == "excluded_apps") {
-            monitorHandler?.post { syncMonitoringMode() }
+        if (live === this && (key == "enabled" || key == "headphones_enabled") && wanted() != (worker != null))
+            reset("Смена режима")
+    }
+
+    private fun reset(reason: String) {
+        val old = worker
+        // Do not accumulate orphan threads if a system audio call hangs indefinitely.
+        if (wanted() && old != null && retired?.thread?.isAlive == true && old.stale()) {
+            note("Ожидание аудиосистемы")
+            return
+        }
+        worker = null
+        old?.close()
+        if (old != null && retired?.thread?.isAlive != true) retired = old
+        note(reason)
+        if (wanted() && live === this) {
+            val next = AudioWorker()
+            worker = next
+            next.handler.post(next)
         }
     }
 
-    private val audioDeviceCallback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            refreshBluetoothConnection()
-        }
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            refreshBluetoothConnection()
-        }
-    }
-
-    private val monitor = object : Runnable {
+    private val watchdog = object : Runnable {
         override fun run() {
-            if (!monitorActive) return
-            try {
-                if (!prefs.getBoolean("headphones_enabled", false) ||
-                    prefs.getBoolean("enabled", false)
-                ) {
-                    syncMonitoringMode()
-                    return
-                }
-
-                val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                if ((!shouldConvertInCurrentApp())) {
-                    // Excluded apps retain normal Android/headphone volume behavior.
-                    // Never dispatch a gesture or restore the previous volume here.
-                    cancelPendingRestore()
-                    baseline = current
-                } else if (!btConnected) {
-                    // Headphone mode remains active without headphones, at a low polling rate.
-                    baseline = current
-                    setHeadphoneState("Bluetooth-наушники не обнаружены")
-                } else if (!restoring && current != baseline) {
-                    val previous = baseline
-                    val up = current > previous
-                    prefs.edit().putString(
-                        "last_input",
-                        "Наушники: громкость " + if (up) "вверх" else "вниз"
-                    ).apply()
-                    performScroll(up, "Наушники")
-
-                    // Preserve the established volume-restoration behavior.
-                    restoring = true
-                    try {
-                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, previous, 0)
-                    } catch (e: Exception) {
-                        setHeadphoneState("Не удалось вернуть громкость: " + e.javaClass.simpleName)
-                    }
-                    scheduleRestoreCompletion()
-                } else if (!restoring) {
-                    baseline = current
-                }
-            } catch (e: Exception) {
-                Log.e("VolumeScroll", "Audio monitor error", e)
-                setHeadphoneState("Ошибка мониторинга: " + e.javaClass.simpleName)
-            } finally {
-                if (monitorActive) {
-                    monitorHandler?.postDelayed(this, if (btConnected) 50L else 1000L)
-                }
-            }
+            if (live !== this@VolumeAccessibilityService) return
+            if (wanted() && worker?.stale() != false) reset("Перезапуск монитора")
+            mainHandler.postDelayed(this, 5000)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        prefs.edit().putBoolean("service_connected", true).apply()
-        serviceInfo = serviceInfo.apply {
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            notificationTimeout = 100
-            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
+        // Reassert dynamic flags on each system rebind.
+        serviceInfo?.let { config ->
+            config.flags = config.flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            serviceInfo = config
         }
-
-        try {
-            audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
-            stopMonitor()
-            val thread = HandlerThread("VolumeScrollAudioMonitor")
-            thread.start()
-            monitorThread = thread
-            monitorHandler = Handler(thread.looper)
-            prefs.registerOnSharedPreferenceChangeListener(prefsListener)
-            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            activePackageName = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
-            btConnected = false
-            restoring = false
-            monitorActive = false
-            monitorHandler?.post { syncMonitoringMode() }
-        } catch (e: Exception) {
-            Log.e("VolumeScroll", "Could not start audio monitor", e)
-            setHeadphoneState("Ошибка запуска: " + e.javaClass.simpleName)
-        }
+        live = this
+        refreshActivePackageFromWindow()
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        reset("Служба подключена")
+        mainHandler.removeCallbacks(watchdog)
+        mainHandler.postDelayed(watchdog, 5000)
     }
 
-    // Starts/stops the monitor immediately when the selected mode changes.
-    private fun syncMonitoringMode() {
-        val phoneMode = prefs.getBoolean("enabled", false)
-        val headphoneMode = prefs.getBoolean("headphones_enabled", false)
-        if (!headphoneMode || phoneMode) {
-            monitorActive = false
-            monitorHandler?.removeCallbacks(monitor)
-            if (audioCallbackRegistered) {
-                try {
-                    audio.unregisterAudioDeviceCallback(audioDeviceCallback)
-                } catch (e: Exception) {
-                    Log.w("VolumeScroll", "Could not unregister audio device callback", e)
-                }
-                audioCallbackRegistered = false
-            }
-            cancelPendingRestore()
-            btConnected = false
-            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            setHeadphoneState(
-                if (phoneMode) "Активен режим кнопок телефона"
-                else "Режим наушников выключен"
-            )
-            return
+    private fun disconnect() {
+        if (live === this) {
+            live = null
+            note("Служба отключена")
         }
-
-        if (!monitorActive) {
-            monitorActive = true
-            baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            try {
-                audio.registerAudioDeviceCallback(audioDeviceCallback, monitorHandler)
-                audioCallbackRegistered = true
-            } catch (e: Exception) {
-                Log.e("VolumeScroll", "Could not register audio device callback", e)
-                setHeadphoneState("Ошибка отслеживания устройств: " + e.javaClass.simpleName)
-            }
-            refreshBluetoothConnection()
-            scheduleMonitor(0L)
-        }
+        mainHandler.removeCallbacksAndMessages(null)
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        val old = worker
+        worker = null
+        old?.close()
+        busy = false
+        pending = null
+        token++
+        SwipeTrailOverlay.hide()
     }
 
-    // Scan device outputs only at startup and when Android reports a device change.
-    private fun refreshBluetoothConnection() {
-        if (!monitorActive) return
-        try {
-            val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        disconnect()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        disconnect()
+        super.onDestroy()
+    }
+
+    private inner class AudioWorker : Runnable {
+        val thread = HandlerThread("VolumeScrollAudioMonitor").apply { start() }
+        val handler = Handler(thread.looper)
+        private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+        @Volatile private var lastOk = android.os.SystemClock.uptimeMillis()
+        @Volatile var status = "Запуск монитора"
+        private var registered = false
+        private var nextScan = 0L
+        private var outputs = emptySet<Int>()
+        private var baseline: Int? = null
+        private var restoreUntil = 0L
+        private var lastSample = 0L
+        private var failure = false
+
+        fun stale() = !thread.isAlive || android.os.SystemClock.uptimeMillis() - lastOk > 15000
+        private fun current() = worker === this && wanted()
+
+        private val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = scanSoon()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = scanSoon()
+        }
+
+        private fun scanSoon() {
+            if (!current()) return
+            nextScan = 0
+            handler.removeCallbacks(this)
+            handler.post(this)
+        }
+
+        fun close() {
+            handler.removeCallbacksAndMessages(null)
+            handler.post {
+                if (registered) runCatching { audio.unregisterAudioDeviceCallback(callback) }
+            }
+            thread.quitSafely()
+        }
+
+        private fun scan(now: Long) {
+            nextScan = now + 10000
+            if (!registered) {
+                registered = runCatching { audio.registerAudioDeviceCallback(callback, handler) }.isSuccess
+                if (!registered) note("Нет подписки BT, повтор через 10 с")
+            }
+            val ids = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter {
                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
                     it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
                     it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
-            }
-            val connected = device != null
-            if (connected != btConnected) {
-                // A device transition invalidates any delayed baseline refresh from the
-                // previous connection state. The current system volume becomes the new baseline.
-                cancelPendingRestore()
-                btConnected = connected
-                baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            }
-            setHeadphoneState(
-                if (device != null) "Наушники подключены: " + device.productName
-                else "Bluetooth-наушники не обнаружены"
-            )
-            scheduleMonitor(if (connected) 0L else 1000L)
-        } catch (e: Exception) {
-            Log.e("VolumeScroll", "Could not refresh Bluetooth devices", e)
-            setHeadphoneState("Ошибка проверки устройств: " + e.javaClass.simpleName)
-            scheduleMonitor(1000L)
-        }
-    }
-
-    // Keep exactly one delayed completion task for a volume restoration.
-    private fun scheduleRestoreCompletion() {
-        val worker = monitorHandler ?: run {
-            restoring = false
-            pendingRestoreRunnable = null
-            return
-        }
-        pendingRestoreRunnable?.let { worker.removeCallbacks(it) }
-        val completion = object : Runnable {
-            override fun run() {
-                try {
-                    baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                } catch (e: Exception) {
-                    Log.e("VolumeScroll", "Could not refresh volume baseline", e)
-                    setHeadphoneState("Не удалось обновить уровень громкости")
-                } finally {
-                    restoring = false
-                    pendingRestoreRunnable = null
-                }
+            }.map { it.id }.toSet()
+            if (ids != outputs) {
+                outputs = ids
+                baseline = null
+                restoreUntil = 0
+                note(if (ids.isEmpty()) "BT отключён" else "Обновлены выходы BT")
             }
         }
-        pendingRestoreRunnable = completion
-        worker.postDelayed(completion, 140L)
-    }
 
-    private fun cancelPendingRestore() {
-        pendingRestoreRunnable?.let { monitorHandler?.removeCallbacks(it) }
-        pendingRestoreRunnable = null
-        restoring = false
-    }
-
-    private fun scheduleMonitor(delayMs: Long) {
-        val worker = monitorHandler ?: return
-        if (!monitorActive) return
-        worker.removeCallbacks(monitor)
-        worker.postDelayed(monitor, delayMs)
-    }
-
-    private fun stopMonitor() {
-        monitorActive = false
-        pendingRestoreRunnable = null
-        restoring = false
-        monitorHandler?.removeCallbacksAndMessages(null)
-        if (::audio.isInitialized && audioCallbackRegistered) {
+        override fun run() {
+            if (!current()) return
+            var delay = 1000L
             try {
-                audio.unregisterAudioDeviceCallback(audioDeviceCallback)
+                val now = android.os.SystemClock.uptimeMillis()
+                val elapsed = android.os.SystemClock.elapsedRealtime()
+                if (elapsed - lastSample > 2500) {
+                    nextScan = 0
+                    baseline = null
+                    restoreUntil = 0
+                }
+                if (now >= nextScan) scan(now)
+                if (outputs.isNotEmpty()) {
+                    sample(now)
+                    delay = 50
+                }
+                lastSample = elapsed
+                lastOk = now
+                failure = false
+                status = (if (outputs.isEmpty()) "Ожидание Bluetooth" else "Bluetooth подключён") +
+                    if (registered) "" else " · резервный опрос"
             } catch (e: Exception) {
-                Log.w("VolumeScroll", "Could not unregister audio device callback", e)
+                if (!failure) note("Сбой аудио, повтор через 1 с")
+                failure = true
+                status = "Ошибка аудио, повторяем"
+                nextScan = 0
+                baseline = null
+                restoreUntil = 0
+            } finally {
+                if (current()) handler.postDelayed(this, delay)
             }
         }
-        audioCallbackRegistered = false
-        monitorThread?.quitSafely()
-        monitorHandler = null
-        monitorThread = null
-    }
 
-    override fun onDestroy() {
-        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
-        stopMonitor()
-        prefs.edit().putBoolean("service_connected", false).apply()
-        super.onDestroy()
+        private fun sample(now: Long) {
+            val stream = AudioManager.STREAM_MUSIC
+            val level = audio.getStreamVolume(stream)
+            if (!current()) return
+            val previous = baseline
+            if (restoreUntil != 0L) {
+                if (level == previous) restoreUntil = 0
+                else if (now >= restoreUntil) {
+                    note("Громкость не восстановлена")
+                    baseline = level
+                    restoreUntil = 0
+                }
+                return
+            }
+            if (previous == null || previous == level || !shouldConvertInCurrentApp()) {
+                baseline = level
+                return
+            }
+            val up = level > previous
+            val target = activePackageName
+            val input = "STREAM_MUSIC " + if (up) "↑" else "↓"
+            note(input)
+            prefs.edit().putString("last_input", input).apply()
+            try {
+                audio.setStreamVolume(stream, previous, 0)
+                restoreUntil = now + 180
+            } catch (e: Exception) {
+                baseline = level
+                note("Ошибка возврата громкости")
+            }
+            mainHandler.post {
+                if (current() && target == activePackageName && shouldConvertInCurrentApp()) {
+                    showSwipeTrail(if (prefs.getBoolean("reverse_direction", false)) !up else up)
+                    performScroll(up, "Наушники")
+                } else note("Смена приложения или режима")
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -301,12 +282,6 @@ class VolumeAccessibilityService : AccessibilityService() {
     private fun updateActivePackage(packageName: String) {
         if (packageName == activePackageName) return
         activePackageName = packageName
-        monitorHandler?.post {
-            if (::audio.isInitialized) {
-                cancelPendingRestore()
-                baseline = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-            }
-        }
     }
 
     private fun shouldConvertInCurrentApp(): Boolean {
@@ -329,30 +304,73 @@ class VolumeAccessibilityService : AccessibilityService() {
         if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
             event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
         ) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+            note("KeyEvent " + (if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) "↑" else "↓") +
+                if (event.device?.isVirtual == true) " · виртуальная" else " · источник не установлен")
         refreshActivePackageFromWindow()
-        if (!prefs.getBoolean("enabled", false) ||
-            prefs.getBoolean("headphones_enabled", false) ||
-            !shouldConvertInCurrentApp()
-        ) return false
+        val phoneMode = prefs.getBoolean("enabled", false)
+        val headphoneMode = prefs.getBoolean("headphones_enabled", false) && !phoneMode
 
+        // Consume volume keys in headphone mode to prevent Android's system volume panel.
+        if (headphoneMode) {
+            if (!shouldConvertInCurrentApp()) return false
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                prefs.edit().putString(
+                    "last_input",
+                    "KeyEvent: громкость " + if (up) "вверх" else "вниз"
+                ).apply()
+                val actualUp = if (prefs.getBoolean("reverse_direction", false)) !up else up
+                showSwipeTrail(actualUp)
+                performScroll(up, "Наушники")
+            }
+            return true
+        }
+
+        if (!phoneMode || !shouldConvertInCurrentApp()) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
             prefs.edit().putString(
                 "last_input",
                 "Кнопка телефона: " + if (up) "громкость +" else "громкость −"
             ).apply()
+            val actualUp = if (prefs.getBoolean("reverse_direction", false)) !up else up
+            showSwipeTrail(actualUp)
             performScroll(up, "Телефон")
         }
         return true
     }
 
-    private fun setHeadphoneState(value: String) {
-        if (prefs.getString("headphone_state", null) != value) {
-            prefs.edit().putString("headphone_state", value).apply()
+    private fun showSwipeTrail(up: Boolean) {
+        if (prefs.getBoolean("swipe_animation_enabled", true)) {
+            SwipeTrailOverlay.show(this, up)
         }
     }
 
+    private var busy = false
+    private var pending: (() -> Unit)? = null
+    private var token = 0L
+    private fun finish(id: Long, result: String) {
+        if (id != token || !busy) return
+        note(result)
+        busy = false
+        val next = pending
+        pending = null
+        next?.invoke()
+    }
+
     private fun performScroll(up: Boolean, source: String) {
+        if (busy) {
+            val target = activePackageName
+            pending = {
+                if (target == activePackageName && shouldConvertInCurrentApp() &&
+                    (if (source == "Телефон") prefs.getBoolean("enabled", false) else wanted()))
+                    performScroll(up, source)
+            }
+            return
+        }
+        busy = true
+        val id = ++token
         try {
             val metrics = resources.displayMetrics
             val x = metrics.widthPixels * 0.5f
@@ -375,20 +393,27 @@ class VolumeAccessibilityService : AccessibilityService() {
                 gesture,
                 object : GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
+                    if (id != token || !busy) return
                         prefs.edit().putString("last_gesture", "$source: свайп выполнен").apply()
+                    finish(id, "Свайп выполнен")
                     }
                     override fun onCancelled(gestureDescription: GestureDescription?) {
+                    if (id != token || !busy) return
                         prefs.edit().putString("last_gesture", "$source: Android отменил свайп").apply()
+                    finish(id, "Свайп отменён")
                     }
                 },
                 mainHandler
             )
             if (!accepted) {
                 prefs.edit().putString("last_gesture", "$source: Android отклонил свайп").apply()
+                finish(id, "Свайп отклонён")
             } else {
+                mainHandler.postDelayed({ finish(id, "Нет ответа на жест") }, durationMs + 900L)
                 prefs.edit().putString("last_gesture", "$source: команда отправлена").apply()
             }
         } catch (e: Exception) {
+            finish(id, "Ошибка свайпа")
             Log.e("VolumeScroll", "Gesture dispatch failed", e)
             prefs.edit().putString(
                 "last_gesture",
@@ -397,3 +422,7 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
     }
 }
+
+
+
+
